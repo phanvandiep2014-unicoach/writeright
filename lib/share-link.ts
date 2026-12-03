@@ -14,5 +14,7 @@ export async function getShareUrl(evaluationId: string): Promise<string> {
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j?.token) throw new Error(j?.error || 'Không tạo được link chia sẻ');
-  return `${window.location.origin}/e/${j.token}`;
+  // 03/12/2026: phải có withBase — app chạy dưới unicoach.vn/writeright, thiếu tiền tố thì link
+  // thành unicoach.vn/e/<id> → server LMS trả 404, người nhận (thầy, phụ huynh) không mở được.
+  return `${window.location.origin}${withBase(`/e/${j.token}`)}`;
 }
