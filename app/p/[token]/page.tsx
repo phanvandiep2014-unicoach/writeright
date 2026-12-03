@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase-browser';
+import { withBase } from '@/lib/base-path';
 
 type Profile={id:string;full_name:string|null;avatar_url:string|null;tier:string;};
 type PubEval={id:string;overall_band:number;ta_band:number;cc_band:number;lr_band:number;gra_band:number;task_type:number;task_prompt:string|null;created_at:string;share_token:string;};
@@ -81,7 +82,7 @@ export default function PublicProfilePage(){
   };
 
   const shareEval=async(shareToken:string)=>{
-    const url=`${window.location.origin}/share/${shareToken}`;
+    const url=`${window.location.origin}${withBase(`/share/${shareToken}`)}`; // giữ tiền tố /writeright
     await navigator.clipboard.writeText(url);
     setCopied(shareToken);
     setTimeout(()=>setCopied(''),2000);

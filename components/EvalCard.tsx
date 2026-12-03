@@ -48,7 +48,7 @@ export function EvalCard({ id, taskType, taskPrompt, wordCount, overallBand, taB
     setSharing('loading');
     try {
       const t = await getToken();
-      const url = `${window.location.origin}/e/${t}`;
+      const url = `${window.location.origin}${withBase(`/e/${t}`)}`; // giữ tiền tố /writeright
       await navigator.clipboard.writeText(url);
       setSharing('copied');
       setTimeout(() => setSharing('idle'), 2500);
