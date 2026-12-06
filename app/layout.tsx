@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Cinzel, Prata } from 'next/font/google';
+import { Cinzel, Prata, Montserrat } from 'next/font/google';
 import './globals.css';
 import './writeright-theme.css';
 import FunnelTracker from '@/components/FunnelTracker';
-import { withBase } from '@/lib/base-path';
+import { withBase, BASE } from '@/lib/base-path';
+import Script from 'next/script';
 
 /* ============================================================
    Brand fonts â loaded via next/font so the @font-face rules
@@ -24,6 +25,13 @@ const prata = Prata({
   subsets: ['latin', 'vietnamese'],
   weight: ['400'],
   variable: '--font-prata',
+  display: 'swap',
+});
+// Montserrat — font UI của Master Brand Kit 2026 (nhãn, nút, số liệu, caption). CÓ tiếng Việt.
+const montserrat = Montserrat({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-montserrat',
   display: 'swap',
 });
 // EB Garamond được tự host (public/fonts + @font-face trong globals.css) thay vì next/font/google:
@@ -69,16 +77,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="vi"
-      className={`${cinzel.variable} ${prata.variable}`}
+      className={`${cinzel.variable} ${prata.variable} ${montserrat.variable}`}
     >
       <head>
         <link rel="preload" href={withBase("/fonts/ebgaramond-normal-latin.woff2")} as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href={withBase("/fonts/ebgaramond-normal-vietnamese.woff2")} as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH }} />
+        {/* PWA: chỉ bật khi chạy dưới unicoach.vn/writeright — manifest, service worker và icon do LMS phục vụ ở gốc unicoach.vn */}
+        {BASE ? <link rel="manifest" href="/manifest.json" /> : null}
+        {BASE ? <meta name="apple-mobile-web-app-capable" content="yes" /> : null}
+        {BASE ? <meta name="mobile-web-app-capable" content="yes" /> : null}
+        {BASE ? <meta name="apple-mobile-web-app-title" content="UNICOACH" /> : null}
       </head>
       <body className="min-h-screen antialiased">
         {children}
         <FunnelTracker />
+        {BASE ? <Script src="/pwa-register.js" strategy="afterInteractive" /> : null}
       </body>
     </html>
   );
