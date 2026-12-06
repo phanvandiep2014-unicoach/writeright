@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Cinzel, Prata } from 'next/font/google';
+import { Cinzel, Prata, Montserrat } from 'next/font/google';
 import './globals.css';
 import './writeright-theme.css';
 
@@ -22,6 +22,13 @@ const prata = Prata({
   subsets: ['latin', 'vietnamese'],
   weight: ['400'],
   variable: '--font-prata',
+  display: 'swap',
+});
+// Montserrat — font UI của Master Brand Kit 2026 (nhãn, nút, số liệu, caption). CÓ tiếng Việt.
+const montserrat = Montserrat({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-montserrat',
   display: 'swap',
 });
 // EB Garamond được tự host (public/fonts + @font-face trong globals.css) thay vì next/font/google:
@@ -70,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="vi"
-      className={`${cinzel.variable} ${prata.variable}`}
+      className={`${cinzel.variable} ${prata.variable} ${montserrat.variable}`}
     >
       <head>
         <link rel="preload" href="/fonts/ebgaramond-normal-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

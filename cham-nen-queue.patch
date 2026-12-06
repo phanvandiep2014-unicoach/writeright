@@ -1,0 +1,1115 @@
+diff --git a/app/api/evaluate/queue/route.ts b/app/api/evaluate/queue/route.ts
+new file mode 100644
+index 0000000..02ce7b9
+--- /dev/null
++++ b/app/api/evaluate/queue/route.ts
+@@ -0,0 +1,113 @@
++import { NextRequest, NextResponse, after } from 'next/server';
++import { createServerSupabase } from '@/lib/supabase-server';
++import { createAdminSupabase } from '@/lib/supabase-admin';
++import { MAX_IMAGE_BYTES, evalAllowance, normaliseImages } from '@/lib/grading';
++import { MAX_PENDING_PER_USER, STALE_QUEUED_MS, STALE_RUNNING_MS, processJob } from '@/lib/grading-jobs';
++
++// Hàng đợi chấm nền: POST nhận bài và trả về NGAY (202); việc chấm chạy sau phản hồi bằng after()
++// — mỗi bài một lần gọi hàm riêng nên nhiều bài chấm song song, mỗi bài có đủ maxDuration.
++export const maxDuration = 120;
++
++const LIST_COLS = 'id,status,task_type,title,evaluation_id,error,error_code,attempts,created_at,started_at,finished_at,run_after';
++
++async function authed() {
++  const supabase = await createServerSupabase();
++  const { data: { user } } = await supabase.auth.getUser();
++  return { supabase, user };
++}
++
++export async function POST(req: NextRequest) {
++  const { supabase, user } = await authed();
++  if (!user) return NextResponse.json({ error: 'Vui lòng đăng nhập để chấm bài.', code: 'AUTH_REQUIRED' }, { status: 401 });
++
++  let body: any;
++  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body' }, { status: 400 }); }
++  const { taskType, taskPrompt, essayText, images } = body || {};
++  const imgList = normaliseImages(images);
++  const hasImages = imgList.length > 0;
++
++  if ((!taskPrompt && !hasImages) || (!essayText && !hasImages))
++    return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
++  for (const im of imgList)
++    if (Math.ceil((im.data.length * 3) / 4) > MAX_IMAGE_BYTES)
++      return NextResponse.json({ error: 'Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5 MB.' }, { status: 413 });
++
++  let admin: ReturnType<typeof createAdminSupabase>;
++  try { admin = createAdminSupabase(); } catch { return NextResponse.json({ error: 'Hệ thống chấm nền chưa được cấu hình.' }, { status: 500 }); }
++
++  const { count: pending, error: cntErr } = await admin.from('grading_jobs').select('id', { count: 'exact', head: true })
++    .eq('user_id', user.id).in('status', ['queued', 'running']);
++  if (cntErr) {
++    console.error('[queue] đếm job lỗi (đã chạy sql/grading-jobs.sql chưa?):', cntErr.message);
++    return NextResponse.json({ error: 'Hàng đợi chấm nền chưa sẵn sàng. Vui lòng dùng "Chấm ngay" hoặc thử lại sau.', code: 'QUEUE_UNAVAILABLE' }, { status: 503 });
++  }
++  const pendingN = pending ?? 0;
++  if (pendingN >= MAX_PENDING_PER_USER)
++    return NextResponse.json({ error: `Đang có ${pendingN} bài chờ chấm. Hãy đợi một số bài xong rồi dán tiếp (tối đa ${MAX_PENDING_PER_USER} bài cùng lúc).`, code: 'QUEUE_FULL' }, { status: 429 });
++
++  const allow = await evalAllowance(supabase, user.id, pendingN);
++  if (!allow.ok) return NextResponse.json(allow.body, { status: allow.status });
++
++  const tt = taskType === 1 ? 1 : 2;
++  const title = String(taskPrompt || (hasImages ? 'Đề / bài viết trong ảnh' : 'Bài viết')).replace(/\s+/g, ' ').trim().slice(0, 90);
++  const { data: job, error: insErr } = await admin.from('grading_jobs').insert({
++    user_id: user.id, task_type: tt, title,
++    payload: { taskType: tt, taskPrompt: taskPrompt || null, essayText: essayText || null, images: hasImages ? imgList : [] },
++  }).select('id').single();
++  if (insErr || !job) {
++    console.error('[queue] không tạo được job:', insErr?.message);
++    return NextResponse.json({ error: 'Không xếp hàng được bài này. Vui lòng thử lại.' }, { status: 500 });
++  }
++
++  after(() => processJob(job.id));
++  return NextResponse.json({ jobId: job.id, ahead: pendingN, message: 'Đã xếp hàng chấm nền.' }, { status: 202 });
++}
++
++/** Danh sách bài chấm nền của chính mình. Đồng thời "đá" lại các bài bị kẹt (tiến trình nền bị cắt giữa chừng). */
++export async function GET() {
++  const { user } = await authed();
++  if (!user) return NextResponse.json({ error: 'AUTH_REQUIRED', code: 'AUTH_REQUIRED' }, { status: 401 });
++  let admin: ReturnType<typeof createAdminSupabase>;
++  try { admin = createAdminSupabase(); } catch { return NextResponse.json({ jobs: [] }); }
++
++  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
++  const { data, error } = await admin.from('grading_jobs').select(LIST_COLS)
++    .eq('user_id', user.id).gte('created_at', since).order('created_at', { ascending: false }).limit(30);
++  if (error) return NextResponse.json({ jobs: [], unavailable: true });
++  const jobs = data || [];
++
++  const now = Date.now();
++  const stuck = jobs.filter(j =>
++    (j.status === 'queued' && new Date(j.run_after).getTime() <= now && now - new Date(j.created_at).getTime() > STALE_QUEUED_MS)
++    || (j.status === 'running' && j.started_at && now - new Date(j.started_at).getTime() > STALE_RUNNING_MS),
++  ).slice(0, 3);
++  if (stuck.length) after(async () => { await Promise.all(stuck.map(j => processJob(j.id))); });
++
++  return NextResponse.json({ jobs });
++}
++
++/** { id, action: 'retry' | 'dismiss' } — chấm lại bài lỗi, hoặc xoá bài khỏi danh sách. */
++export async function PATCH(req: NextRequest) {
++  const { user } = await authed();
++  if (!user) return NextResponse.json({ error: 'AUTH_REQUIRED', code: 'AUTH_REQUIRED' }, { status: 401 });
++  let body: any; try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body' }, { status: 400 }); }
++  const { id, action } = body || {};
++  if (typeof id !== 'string' || !['retry', 'dismiss'].includes(action)) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
++  const admin = createAdminSupabase();
++
++  if (action === 'dismiss') {
++    await admin.from('grading_jobs').delete().eq('id', id).eq('user_id', user.id).in('status', ['failed', 'done']);
++    return NextResponse.json({ ok: true });
++  }
++  // retry: chỉ bài lỗi và còn payload; tính lại hạn mức (bài lỗi không tiêu lượt nên phải kiểm lại).
++  const { data: job } = await admin.from('grading_jobs').select('id,status,payload').eq('id', id).eq('user_id', user.id).maybeSingle();
++  if (!job || job.status !== 'failed') return NextResponse.json({ error: 'Bài này không thể chấm lại.' }, { status: 400 });
++  const supabase = await createServerSupabase();
++  const { count: pending } = await admin.from('grading_jobs').select('id', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['queued', 'running']);
++  if ((pending ?? 0) >= MAX_PENDING_PER_USER) return NextResponse.json({ error: 'Đang có quá nhiều bài chờ chấm.', code: 'QUEUE_FULL' }, { status: 429 });
++  const allow = await evalAllowance(supabase, user.id, pending ?? 0);
++  if (!allow.ok) return NextResponse.json(allow.body, { status: allow.status });
++  await admin.from('grading_jobs').update({ status: 'queued', attempts: 0, error: null, error_code: null, run_after: new Date().toISOString(), finished_at: null, created_at: new Date().toISOString() }).eq('id', id);
++  after(() => processJob(id));
++  return NextResponse.json({ ok: true }, { status: 202 });
++}
+diff --git a/app/api/evaluate/route.ts b/app/api/evaluate/route.ts
+index 8c9a95f..4542d3a 100644
+--- a/app/api/evaluate/route.ts
++++ b/app/api/evaluate/route.ts
+@@ -1,58 +1,12 @@
+ import { NextRequest, NextResponse } from 'next/server';
+ import { createServerSupabase } from '@/lib/supabase-server';
+-import { pushResultToLms } from '@/lib/unicoach';
+-import { createAdminSupabase } from '@/lib/supabase-admin';
+-import { activationPatch } from '@/lib/activation';
+-
+-// Prompt A1 (dẫn chứng → đối chiếu descriptor → band từng tiêu chí → band tổng) dùng chung với
+-// /api/external/mock-grade. Bản cũ đặt overall_band lên ĐẦU nên mô hình chốt điểm trước rồi
+-// viết nhận xét để hợp lý hoá. Mốc gốc trước khi đổi (04/10/2026, 255 bài): band tổng TB 5.74
+-// — TA 5.61 · CC 5.88 · LR 5.67 · GRA 5.74. Bài chấm bằng prompt mới có feedback.prompt_version='a1'.
+-import { SYSTEM_PROMPT, officialOverall } from '@/lib/grade-essay';
+-const PROMPT_VERSION = 'a1';
+-
+-const FREE_EVALS_PER_WEEK = 1;
+-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+-const MAX_IMAGES = 4;
+-const ALLOWED_MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+-
+-// Chuyển lỗi thô từ Anthropic API (JSON tiếng Anh, đôi khi lộ chi tiết billing nội bộ)
+-// thành thông báo tiếng Việt phù hợp brand voice, để học viên không thấy raw error.
+-// Chi tiết gốc vẫn được console.error ở nơi gọi hàm này để tra Vercel logs.
+-function friendlyApiError(status: number, raw: string): string {
+-let parsed: any = null;
+-try { parsed = JSON.parse(raw); } catch {}
+-const errType: string = parsed?.error?.type || '';
+-const errMsg: string = parsed?.error?.message || '';
+-
+-if (status === 400 && /credit balance/i.test(errMsg)) {
+-return 'Hệ thống chấm bài đang tạm gián đoạn do sự cố kỹ thuật. Đội ngũ UNICOACH đã được thông báo, vui lòng thử lại sau ít phút.';
+-}
+-if (status === 429 || errType === 'rate_limit_error' || errType === 'overloaded_error') {
+-return 'Hệ thống đang có nhiều bài chấm cùng lúc. Vui lòng thử lại sau ít phút.';
+-}
+-if (status >= 500) {
+-return 'Lỗi kết nối với hệ thống AI. Vui lòng thử lại sau ít phút.';
+-}
+-return 'Không thể chấm bài lúc này. Vui lòng thử lại hoặc liên hệ UNICOACH nếu lỗi này tiếp diễn.';
+-}
+-
+-function currentWeekStart() {
+-const now = new Date();
+-const day = now.getUTCDay();
+-const daysToMonday = day === 0 ? 6 : day - 1;
+-const monday = new Date(now);
+-monday.setUTCDate(now.getUTCDate() - daysToMonday);
+-return monday.toISOString().split('T')[0];
+-}
++import { MAX_IMAGE_BYTES, evalAllowance, normaliseImages, runGrading } from '@/lib/grading';
+ 
++// Chấm đồng bộ (học viên ngồi chờ kết quả ngay trên trang). Chấm nền/xếp hàng: /api/evaluate/queue.
+ // Chấm bài gọi AI với max_tokens lớn (bài dài / ảnh chữ viết tay) nên cần chạy lâu hơn mặc định.
+ export const maxDuration = 120;
+ 
+ export async function POST(req: NextRequest) {
+-const API_KEY = process.env.ANTHROPIC_API_KEY;
+-if (!API_KEY) return NextResponse.json({ error: 'ANTHROPIC_API_KEY not set' }, { status: 500 });
+-
+ const supabase = await createServerSupabase();
+ const { data: { user } } = await supabase.auth.getUser();
+ if (!user) return NextResponse.json({ error: 'Vui lòng đăng nhập để chấm bài.', code: 'AUTH_REQUIRED' }, { status: 401 });
+@@ -63,15 +17,7 @@ try { body = await req.json(); } catch { return NextResponse.json({ error: 'Inva
+ const { taskType, taskPrompt, essayText, imageBase64, imageType, images, lessonId } = body;
+ 
+ // Normalise attached images: new `images` array (prompt photo, Task 1 chart, handwritten essay...) with legacy single-image fallback
+-let imgList: { data: string; media_type: string }[] = [];
+-if (Array.isArray(images)) {
+-imgList = images
+-.filter((im: any) => im && typeof im.data === 'string' && im.data.length > 0)
+-.slice(0, MAX_IMAGES)
+-.map((im: any) => ({ data: im.data, media_type: ALLOWED_MEDIA.includes(im.media_type) ? im.media_type : 'image/jpeg' }));
+-} else if (imageBase64) {
+-imgList = [{ data: imageBase64, media_type: ALLOWED_MEDIA.includes(imageType) ? imageType : 'image/jpeg' }];
+-}
++const imgList = normaliseImages(images, imageBase64, imageType);
+ const hasImages = imgList.length > 0;
+ 
+ if ((!taskPrompt && !hasImages) || (!essayText && !hasImages))
+@@ -81,176 +27,8 @@ for (const im of imgList)
+ if (Math.ceil((im.data.length * 3) / 4) > MAX_IMAGE_BYTES)
+ return NextResponse.json({ error: 'Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5 MB.' }, { status: 413 });
+ 
+-const weekStart = currentWeekStart();
+-
+-// C3 — lượt chấm đầy đủ miễn phí do UNICOACH LMS cấp qua cờ writing_free trong
+-// token SSO. Còn lượt thì bỏ qua hạn mức tuần: đây đúng là "lần chấm thử" mà
+-// BMS đã hứa với học viên mới, không phải lượt free hằng tuần.
+-// Cột chỉ có sau khi chạy sql/lms-free-credit.sql — chưa chạy thì coi như 0 lượt.
+-let usingFreeCredit = false;
+-{
+-const { data: p } = await supabase.from('profiles').select('free_full_credits').eq('id', user.id).maybeSingle();
+-usingFreeCredit = (p?.free_full_credits ?? 0) > 0;
+-}
+-
+-const { data: entitlement, error: entErr } = await supabase.from('user_entitlements').select('plan, weekly_quota, evals_this_week').eq('user_id', user.id).single();
+-
+-if (usingFreeCredit) {
+-// không kiểm hạn mức
+-} else if (entErr) {
+-const { count } = await supabase.from('evaluations').select('*', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', weekStart + 'T00:00:00Z');
+-if ((count ?? 0) >= FREE_EVALS_PER_WEEK) return NextResponse.json({ error: 'Hết lượt miễn phí tuần này.', code: 'QUOTA_EXCEEDED' }, { status: 403 });
+-} else {
+-const isPaid = ['standard','premium'].includes(entitlement?.plan);
+-if (!isPaid && (entitlement?.evals_this_week ?? 0) >= (entitlement?.weekly_quota ?? FREE_EVALS_PER_WEEK))
+-return NextResponse.json({ error: 'Hết lượt miễn phí tuần này.', code: 'QUOTA_EXCEEDED' }, { status: 403 });
+-}
+-
+-const work = async (): Promise<NextResponse> => {
+-try {
+-const userContent: any[] = imgList.map(im => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } }));
+-let instruction = `IELTS Task ${taskType || 2}\n\n`;
+-instruction += taskPrompt
+-? `Task Prompt:\n${taskPrompt}\n\n`
+-: `Task Prompt: provided in the attached image(s) - read it from there.\n\n`;
+-if (hasImages)
+-instruction += `The attached image(s) may contain the task prompt (including any chart, graph, table, map, process or diagram for Task 1) and/or the student's handwritten or typed essay. For Task 1, compare the essay against the actual visual data shown in the image when judging Task Achievement (accuracy of figures, trends and key features).\n\n`;
+-instruction += essayText
+-? `Student Essay:\n${essayText}`
+-: `Student Essay: written in the attached image(s). Transcribe it exactly into the "transcribed_essay" field, then evaluate it.`;
+-userContent.push({ type: 'text', text: instruction });
+-
+-const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
+-method: 'POST',
+-headers: { 'Content-Type':'application/json', 'x-api-key': API_KEY, 'anthropic-version':'2023-06-01' },
+-body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:12000, temperature:0.2, stream:true, system: SYSTEM_PROMPT, messages:[{ role:'user', content: userContent }] }),
+-signal: AbortSignal.timeout(105_000), // ngắt trước maxDuration để còn trả JSON lỗi thay vì trang lỗi của Vercel
+-});
+-
+-if (!apiRes.ok || !apiRes.body) {
+-const responseText = await apiRes.text();
+-console.error(`[evaluate] Anthropic API error ${apiRes.status}:`, responseText);
+-return NextResponse.json({ error: friendlyApiError(apiRes.status, responseText), code: 'AI_UNAVAILABLE' }, { status: 503 });
+-}
+-
+-// Đọc SSE từ Anthropic, gộp các text_delta thành rawText
+-let rawText = '';
+-{
+-const reader = apiRes.body.getReader();
+-const dec = new TextDecoder();
+-let buf = '';
+-for (;;) {
+-const { done, value } = await reader.read();
+-if (done) break;
+-buf += dec.decode(value, { stream: true });
+-const lines = buf.split('\n');
+-buf = lines.pop() ?? '';
+-for (const line of lines) {
+-if (!line.startsWith('data:')) continue;
+-const payload = line.slice(5).trim();
+-if (!payload || payload === '[DONE]') continue;
+-let ev: any;
+-try { ev = JSON.parse(payload); } catch { continue; }
+-if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') rawText += ev.delta.text || '';
+-else if (ev.type === 'error') {
+-console.error('[evaluate] Anthropic stream error:', payload);
+-return NextResponse.json({ error: friendlyApiError(ev.error?.type === 'overloaded_error' ? 529 : 500, payload), code: 'AI_UNAVAILABLE' }, { status: 503 });
+-}
+-}
+-}
+-}
+-
+-let result;
+-try { result = JSON.parse(rawText.replace(/```json|```/g,'').trim()); }
+-catch { return NextResponse.json({ error: 'AI trả về định dạng không hợp lệ. Vui lòng thử lại.' }, { status: 502 }); }
+-
+-// Band tổng là SỐ SUY RA từ 4 tiêu chí (làm tròn kiểu IELTS) — mô hình khai lệch quá 0.5 thì ghi đè.
+-const derivedOverall = officialOverall([result.task_achievement?.band, result.coherence_cohesion?.band, result.lexical_resource?.band, result.grammatical_range?.band]);
+-if (derivedOverall != null && (typeof result.overall_band !== 'number' || Math.abs(result.overall_band - derivedOverall) > 0.5)) {
+-  console.warn(`[evaluate] overall_band ${result.overall_band} lệch số suy ra ${derivedOverall} — ghi đè`);
+-  result.overall_band = derivedOverall;
+-}
+-result.prompt_version = PROMPT_VERSION;
+-
+-const essayForCount = essayText || result.transcribed_essay || '';
+-const wordCount = essayForCount ? essayForCount.trim().split(/\s+/).filter(Boolean).length : null;
+-const { data: evalData, error: insertErr } = await supabase.from('evaluations').insert({
+-user_id: user.id, task_type: taskType||2, task_prompt: taskPrompt || '[Đề bài trong ảnh đính kèm]', essay_text: essayText || result.transcribed_essay || null,
+-overall_band: result.overall_band??null, ta_band: result.task_achievement?.band??null,
+-lr_band: result.lexical_resource?.band??null, gra_band: result.grammatical_range?.band??null,
+-cc_band: result.coherence_cohesion?.band??null, feedback: result,
+-model_intro: result.model_introduction??null, word_count: wordCount,
+-}).select('id').single();
+-if (insertErr) console.error('Failed to log evaluation:', insertErr.message);
+-
+-// C3 — tiêu lượt miễn phí và mở khoá phần chi tiết trong 30 ngày.
+-// Mở theo KHOẢNG THỜI GIAN chứ không theo từng bài: nếu khoá lại ngay khi trừ
+-// lượt thì học viên tải lại trang là mất luôn bài vừa chấm, đúng lúc họ đang
+-// muốn đọc kỹ. Trừ lượt SAU khi chấm xong để lỗi API không ăn mất lượt của họ.
+-//
+-// Ghi bằng service role: sql/khoa-cot-va-han-dung.sql khoá quyền ghi của trình duyệt
+-// vào mọi cột quyền lợi trên profiles (chỉ còn full_name, avatar_url, updated_at),
+-// nên client theo phiên đăng nhập sẽ bị từ chối ở đây.
+-let admin: ReturnType<typeof createAdminSupabase> | null = null;
+-try { admin = createAdminSupabase(); } catch (e: any) { console.error('[evaluate] thiếu service role:', e?.message); }
+-if (usingFreeCredit && admin) {
+-const until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+-const { error: spendErr } = await admin.from('profiles')
+-.update({ free_full_credits: 0, free_full_until: until })
+-.eq('id', user.id);
+-if (spendErr) console.error('[evaluate] không trừ được lượt miễn phí:', spendErr.message);
+-}
+-
+-// Hạn dùng gói trả phí tính từ BÀI CHẤM ĐẦU TIÊN (lib/activation.ts). Chỉ làm khi bài đã
+-// được lưu — chấm hỏng thì không ăn mất ngày của khách. Cột chưa có (chưa chạy SQL) thì
+-// select lỗi → bỏ qua, hạn giữ nguyên như cách cũ.
+-if (admin && evalData?.id) {
+-const { data: cur, error: curErr } = await admin.from('profiles')
+-.select('tier_expires_at, tier_pending_days').eq('id', user.id).maybeSingle();
+-const patch = !curErr ? activationPatch(cur as any, Date.now()) : null;
+-if (patch) {
+-const { error: actErr } = await admin.from('profiles').update(patch).eq('id', user.id).not('tier_pending_days', 'is', null);
+-if (actErr) console.error('[evaluate] không kích hoạt được hạn dùng:', actErr.message);
+-else console.log(`[evaluate] ${user.id} kích hoạt hạn dùng, hết hạn ${patch.tier_expires_at}`);
+-}
+-}
+-
+-// UNICOACH LMS: học viên vào qua SSO thì đẩy điểm về hồ sơ học tập bên LMS.
+-// Chạy "bắn và quên" — LMS lỗi hay chưa cấu hình cũng không ảnh hưởng việc chấm bài.
+-const lmsCode = (user.user_metadata as any)?.lms_student_code;
+-if (lmsCode && evalData?.id) {
+-  const fb = result?.headline?.vi || result?.summary?.vi || result?.headline?.en || '';
+-  void pushResultToLms({
+-    studentCode: String(lmsCode),
+-    externalId: String(evalData.id),
+-    band: result.overall_band ?? null,
+-    title: `Writing Task ${taskType || 2} — ${String(taskPrompt || 'Đề trong ảnh').slice(0, 90)}`,
+-    feedback: String(fb).slice(0, 4000),
+-    detail: {
+-      task_achievement: result.task_achievement?.band ?? null,
+-      coherence: result.coherence_cohesion?.band ?? null,
+-      lexical: result.lexical_resource?.band ?? null,
+-      grammar: result.grammatical_range?.band ?? null,
+-    },
+-  });
+-}
+-
+-// LMS: link evaluation to lesson progress
+-if (lessonId && evalData?.id && user?.id) {
+-await supabase
+-.from('lesson_progress')
+-.update({ evaluation_id: evalData.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+-.eq('user_id', user.id)
+-.eq('lesson_id', lessonId);
+-}
+-
+-return NextResponse.json(result);
+-} catch (err: any) {
+-if (err?.name === 'TimeoutError' || err?.name === 'AbortError')
+-return NextResponse.json({ error: 'AI chấm quá lâu (bài có ảnh thường chậm hơn). Lượt chấm chưa bị trừ — vui lòng thử lại, hoặc dán bài viết dạng chữ để chấm nhanh hơn.', code: 'AI_TIMEOUT' }, { status: 504 });
+-return NextResponse.json({ error: 'Server error: ' + err.message }, { status: 500 });
+-}
+-};
++const allow = await evalAllowance(supabase, user.id);
++if (!allow.ok) return NextResponse.json(allow.body, { status: allow.status });
+ 
+ // Trả về dạng stream: gửi khoảng trắng giữ kết nối mỗi 5 giây trong lúc AI chấm, rồi một khối JSON cuối.
+ // (Khoảng trắng đầu JSON hợp lệ.) Lỗi xảy ra sau khi bắt đầu stream nằm trong body dưới khoá `error`.
+@@ -259,8 +37,8 @@ const stream = new ReadableStream({
+ async start(controller) {
+ const ping = setInterval(() => { try { controller.enqueue(enc.encode(' ')); } catch {} }, 5000);
+ try {
+-const r = await work();
+-controller.enqueue(enc.encode(await r.text()));
++const r = await runGrading({ supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, usingFreeCredit: allow.usingFreeCredit });
++controller.enqueue(enc.encode(JSON.stringify(r.body)));
+ } catch (e: any) {
+ controller.enqueue(enc.encode(JSON.stringify({ error: 'Server error: ' + (e?.message || e) })));
+ } finally {
+diff --git a/app/dashboard/page.tsx b/app/dashboard/page.tsx
+index 16f3a9f..c1a5c39 100644
+--- a/app/dashboard/page.tsx
++++ b/app/dashboard/page.tsx
+@@ -8,6 +8,7 @@ import { EvalCard } from '@/components/EvalCard';
+ import { GoalRitual } from '@/components/GoalRitual';
+ import { WeeklyReport } from '@/components/WeeklyReport';
+ import { MentorNote } from '@/components/MentorNote';
++import { GradingQueue } from '@/components/GradingQueue';
+ 
+ type Evaluation = {
+   id: string; task_type: number; task_prompt: string | null;
+@@ -109,24 +110,31 @@ export default function DashboardPage() {
+       const pend = await supabase.from('profiles').select('tier_pending_days').eq('id', user.id).maybeSingle();
+       const pendingDays = pend.error ? null : ((pend.data as any)?.tier_pending_days ?? null);
+       setProfile(prof ? { ...prof, tier: (ent?.plan ?? prof.tier), tier_expires_at: ent?.tier_expires_at ?? null, tier_pending_days: pendingDays } : prof);
+-      const { data: evs } = await supabase.from('evaluations')
+-        .select('id,task_type,task_prompt,word_count,overall_band,ta_band,cc_band,lr_band,gra_band,created_at')
+-        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
+-      const list = evs || [];
+-      setEvaluations(list);
+-      if (list.length > 0) {
+-        const bands = list.map(e => e.overall_band).filter(Boolean);
+-        setStats({
+-          total: list.length,
+-          avg: bands.length ? Math.round((bands.reduce((a, b) => a + b, 0) / bands.length) * 10) / 10 : 0,
+-          max: bands.length ? Math.max(...bands) : 0,
+-        });
+-      }
++      await loadEvaluations(user.id);
+       setLoading(false);
+     })();
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
+ 
++  // Tải lại lịch sử chấm — gọi lúc vào trang và mỗi khi một bài chấm nền vừa xong.
++  async function loadEvaluations(uid?: string) {
++    const id = uid ?? user?.id;
++    if (!id) return;
++    const { data: evs } = await supabase.from('evaluations')
++      .select('id,task_type,task_prompt,word_count,overall_band,ta_band,cc_band,lr_band,gra_band,created_at')
++      .eq('user_id', id).order('created_at', { ascending: false }).limit(50);
++    const list = evs || [];
++    setEvaluations(list);
++    if (list.length > 0) {
++      const bands = list.map(e => e.overall_band).filter(Boolean);
++      setStats({
++        total: list.length,
++        avg: bands.length ? Math.round((bands.reduce((a, b) => a + b, 0) / bands.length) * 10) / 10 : 0,
++        max: bands.length ? Math.max(...bands) : 0,
++      });
++    }
++  }
++
+   async function handleSignOut() {
+     await supabase.auth.signOut();
+     window.location.href = '/';
+@@ -260,6 +268,9 @@ export default function DashboardPage() {
+           ))}
+         </div>
+ 
++        {/* Bài đang chấm nền */}
++        <GradingQueue onDone={() => loadEvaluations()} />
++
+         {/* History */}
+         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+           <h2 style={{ fontFamily: 'var(--font-body)', fontSize: '.75rem', letterSpacing: '.14em', color: 'rgba(200,161,75,.6)', textTransform: 'uppercase', margin: 0 }}>Lịch sử chấm điểm</h2>
+diff --git a/app/evaluate/page.tsx b/app/evaluate/page.tsx
+index 48999f8..5beb90d 100644
+--- a/app/evaluate/page.tsx
++++ b/app/evaluate/page.tsx
+@@ -1,6 +1,7 @@
+ 'use client';
+ import CriterionEvidence from '@/components/CriterionEvidence';
+ import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
++import { GradingQueue } from '@/components/GradingQueue';
+ import Link from 'next/link';
+ import { QuotaBanner, DetailGate } from '@/components/DetailGate';
+ import { RoyalIcon } from '@/components/RoyalIcons';
+@@ -229,6 +230,12 @@ const [prompt, setPrompt] = useState('');
+ const [essay, setEssay] = useState('');
+ const [images, setImages] = useState<Img[]>([]);
+ const [loading, setLoading] = useState(false);
++// Chấm nền: xếp hàng rồi dán bài tiếp, kết quả ở Dashboard. Bật mặc định; nhớ lựa chọn trên máy này.
++const [bgMode, setBgMode] = useState(true);
++const [queueTick, setQueueTick] = useState(0);
++const [queuedNote, setQueuedNote] = useState('');
++useEffect(() => { try { if (localStorage.getItem('wr_bg_mode') === '0') setBgMode(false); } catch {} }, []);
++const toggleBg = (v: boolean) => { setBgMode(v); setQueuedNote(''); try { localStorage.setItem('wr_bg_mode', v ? '1' : '0'); } catch {} };
+ const [result, setResult] = useState<EvalResult | null>(null);
+ const [error, setError] = useState('');
+ // Số từ tại lần bấm chấm đã cảnh báo "thiếu từ". Bấm lại khi số từ không đổi = vẫn chấm.
+@@ -364,6 +371,40 @@ window.scrollTo({ top: 0, behavior: 'smooth' });
+ finally { setLoading(false); }
+ };
+ 
++const enqueue = async () => {
++if (!prompt.trim() && images.length === 0) { setError('Vui lòng nhập đề bài hoặc dán ảnh chụp đề (Ctrl+V)'); return; }
++if (!essay.trim() && images.length === 0) { setError('Vui lòng nhập bài luận hoặc dán/tải ảnh bài viết'); return; }
++if (images.length === 0 && wordCount < minWords && shortWarnAt !== wordCount) { setShortWarnAt(wordCount); return; }
++setShortWarnAt(null);
++setLoading(true); setError(''); setQueuedNote(''); setNeedsLogin(false);
++track('evaluate_enqueue', '/evaluate');
++try {
++const res = await fetch('/api/evaluate/queue', {
++method: 'POST',
++headers: { 'Content-Type': 'application/json' },
++body: JSON.stringify({
++taskType, taskPrompt: prompt.trim() ? prompt : null,
++essayText: essay.trim() ? essay : null,
++images: images.length ? images.map(im => ({ data: im.data, media_type: im.type })) : null,
++}),
++});
++const rawBody = await res.text();
++let data: any;
++try { data = JSON.parse(rawBody); }
++catch { throw new Error(res.status === 413 ? 'Ảnh đính kèm quá nặng. Hãy dùng ít ảnh hơn hoặc chụp/cắt nhỏ lại.' : 'Không xếp hàng được bài này. Vui lòng thử lại.'); }
++if (!res.ok || data.error) {
++if (data.code === 'AUTH_REQUIRED') { track('auth_required', '/evaluate'); setNeedsLogin(true); return; }
++throw new Error(data.error);
++}
++// Xếp hàng xong: xoá form để dán bài tiếp theo ngay (giữ nguyên loại Task).
++setEssay(''); setPrompt(''); setImages([]);
++try { localStorage.removeItem(LS_PROMPT); localStorage.removeItem(LS_ESSAY); } catch {}
++setQueuedNote(`Đã xếp hàng chấm nền${data.ahead > 0 ? ` (phía trước còn ${data.ahead} bài)` : ''}. Bạn có thể dán bài tiếp theo hoặc rời trang — kết quả sẽ có trong Dashboard.`);
++setQueueTick(t => t + 1);
++} catch (err: any) { setError(err.message); }
++finally { setLoading(false); }
++};
++
+ const reset = () => {
+ setResult(null); setEssay(''); setPrompt(''); setImages([]); setPracticeItem(null); setRevision(null); setRevealed(new Set());
+ setExpandedCriterion(null); setNeedsLogin(false); setActiveErr(null); setShowRewrite(false);
+@@ -419,6 +460,7 @@ return (
+ </header>
+ 
+ <main className="max-w-4xl mx-auto px-4 py-8">
++<GradingQueue refreshKey={queueTick} />
+ <QuotaBanner onUpgrade={() => window.location.href='/pricing'} />
+ 
+ {/* ════════════ LOGIN PROMPT (AUTH_REQUIRED) ════════════ */}
+@@ -807,7 +849,7 @@ Chia sẻ ↗
+ )}
+ 
+ {/* ════════════ FORM ════════════ */}
+-{!result && !loading && !needsLogin && (
++{!result && !(loading && !bgMode) && !needsLogin && (
+ <div className="animate-fade-up max-w-3xl mx-auto">
+ <div className="text-center mb-8">
+ <div className="text-sm font-mono tracking-widest uppercase text-brand-400 mb-3">Chấm bài Writing</div>
+@@ -946,14 +988,21 @@ Bài của bạn có <strong>{wordCount} từ</strong>, dưới mức tối thi
+ </div>
+ )}
+ 
+-<button onClick={evaluate} className="w-full btn-foil py-3.5 rounded-xl text-lg font-semibold hover:-translate-y-0.5 transition-all shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 mt-2">
+-<span>✦</span> {showShortWarn ? 'Vẫn chấm bài này' : 'Chấm bài ngay'}
++{queuedNote && <div className="bg-green-900/20 border border-green-800 text-green-200 text-base px-4 py-3 rounded-xl mb-4">{queuedNote}</div>}
++
++<label className="flex items-start gap-3 text-sm text-navy-300 mb-3 cursor-pointer select-none">
++<input type="checkbox" checked={bgMode} onChange={(e) => toggleBg(e.target.checked)} className="mt-1" />
++<span><strong className="text-brand-400">Chấm nền, nhiều bài liên tiếp</strong> — bấm chấm là dán bài tiếp được ngay, không phải chờ; kết quả hiện ở Dashboard khi xong.</span>
++</label>
++
++<button onClick={bgMode ? enqueue : evaluate} disabled={loading} className="w-full btn-foil py-3.5 rounded-xl text-lg font-semibold hover:-translate-y-0.5 transition-all shadow-lg shadow-brand-500/25 flex items-center justify-center gap-2 mt-2 disabled:opacity-60">
++<span>✦</span> {showShortWarn ? 'Vẫn chấm bài này' : bgMode ? 'Xếp hàng chấm bài' : 'Chấm bài ngay'}
+ </button>
+ </div>
+ )}
+ 
+ {/* ════════════ LOADING ════════════ */}
+-{loading && (
++{loading && !bgMode && (
+ <div className="text-center py-16 animate-fade-up">
+ <div className="w-14 h-14 border-[3px] border-navy-600 border-t-brand-500 rounded-full animate-spin-slow mx-auto mb-6" />
+ <p className="text-navy-300 italic text-lg" style={{ fontFamily: 'var(--font-subhead)' }}>Mentor đang đọc bài của bạn…</p>
+diff --git a/app/globals.css b/app/globals.css
+index 24bf439..683095f 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -51,6 +51,7 @@ body {
+ @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+ .animate-fade-up { animation: fadeUp 0.5s ease forwards; }
+ 
++@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+ @keyframes spin { to { transform: rotate(360deg); } }
+ .animate-spin-slow { animation: spin 0.8s linear infinite; }
+ 
+diff --git a/components/GradingQueue.tsx b/components/GradingQueue.tsx
+new file mode 100644
+index 0000000..8c2b6e6
+--- /dev/null
++++ b/components/GradingQueue.tsx
+@@ -0,0 +1,139 @@
++'use client';
++import { useCallback, useEffect, useRef, useState } from 'react';
++import { useRouter } from 'next/navigation';
++import { createClient } from '@/lib/supabase-browser';
++
++type Job = {
++  id: string; status: 'queued' | 'running' | 'done' | 'failed'; task_type: number; title: string | null;
++  evaluation_id: string | null; error: string | null; error_code: string | null;
++  created_at: string; finished_at: string | null;
++};
++
++/**
++ * Bảng "Đang chấm nền": các bài học viên đã xếp hàng. Tự cập nhật (poll) khi còn bài chờ/đang chấm;
++ * bài xong thì báo `onDone` để trang cha tải lại lịch sử. Bài xong hiện 15 phút rồi nhường chỗ cho lịch sử.
++ * `refreshKey` đổi giá trị = có bài mới vừa xếp hàng → tải ngay.
++ */
++export function GradingQueue({ refreshKey = 0, onDone }: { refreshKey?: number; onDone?: () => void }) {
++  const router = useRouter();
++  const supabase = createClient();
++  const [jobs, setJobs] = useState<Job[]>([]);
++  const [busy, setBusy] = useState<string | null>(null);
++  const [msg, setMsg] = useState('');
++  const seenDone = useRef<Set<string> | null>(null);
++  const timer = useRef<any>(null);
++  const alive = useRef(true);
++
++  const load = useCallback(async () => {
++    try {
++      const r = await fetch('/api/evaluate/queue', { cache: 'no-store' });
++      if (!r.ok) return false;
++      const d = await r.json();
++      const list: Job[] = d.jobs || [];
++      if (!alive.current) return false;
++      setJobs(list);
++      const doneIds = new Set(list.filter(j => j.status === 'done').map(j => j.id));
++      if (seenDone.current === null) seenDone.current = doneIds; // lần đầu: không báo bài đã xong từ trước
++      else {
++        let fresh = false;
++        doneIds.forEach(id => { if (!seenDone.current!.has(id)) fresh = true; });
++        seenDone.current = doneIds;
++        if (fresh) onDone?.();
++      }
++      return list.some(j => j.status === 'queued' || j.status === 'running');
++    } catch { return false; }
++  }, [onDone]);
++
++  useEffect(() => {
++    alive.current = true;
++    let stopped = false;
++    const tick = async () => {
++      const pending = await load();
++      if (stopped) return;
++      timer.current = setTimeout(tick, pending ? 4000 : 30000);
++    };
++    tick();
++    return () => { stopped = true; alive.current = false; clearTimeout(timer.current); };
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [refreshKey]);
++
++  async function openResult(j: Job) {
++    if (!j.evaluation_id || busy) return;
++    setBusy(j.id); setMsg('');
++    try {
++      const { data: { session } } = await supabase.auth.getSession();
++      const r = await fetch('/api/share-token', {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
++        body: JSON.stringify({ evaluationId: j.evaluation_id }),
++      });
++      const d = await r.json();
++      if (!d.token) throw new Error(d.error || 'failed');
++      router.push(`/e/${d.token}`);
++    } catch { setMsg('Không mở được bài. Vui lòng thử lại.'); setBusy(null); }
++  }
++
++  async function act(j: Job, action: 'retry' | 'dismiss') {
++    setBusy(j.id); setMsg('');
++    try {
++      const r = await fetch('/api/evaluate/queue', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: j.id, action }) });
++      if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg(d.error || 'Không thực hiện được.'); }
++    } catch { setMsg('Không thực hiện được. Vui lòng thử lại.'); }
++    setBusy(null);
++    await load();
++    if (action === 'retry') { clearTimeout(timer.current); timer.current = setTimeout(async function t() { const p = await load(); timer.current = setTimeout(t, p ? 4000 : 30000); }, 4000); }
++  }
++
++  const now = Date.now();
++  const visible = jobs.filter(j => j.status !== 'done' || (j.finished_at && now - new Date(j.finished_at).getTime() < 15 * 60 * 1000));
++  if (visible.length === 0) return null;
++  const pendingN = visible.filter(j => j.status === 'queued' || j.status === 'running').length;
++
++  const label = (j: Job) =>
++    j.status === 'queued' ? (j.error ? 'Chờ thử lại…' : 'Đang xếp hàng…')
++    : j.status === 'running' ? 'Mentor đang chấm…'
++    : j.status === 'done' ? 'Đã chấm xong' : 'Chưa chấm được';
++
++  return (
++    <section aria-live="polite" style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(200,161,75,.25)', borderRadius: 14, padding: '16px 18px', marginBottom: 24 }}>
++      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
++        <h2 style={{ fontFamily: 'var(--font-body)', fontSize: '.75rem', letterSpacing: '.14em', color: 'rgba(200,161,75,.75)', textTransform: 'uppercase', margin: 0 }}>Chấm nền</h2>
++        {pendingN > 0 && <span style={{ fontSize: '.78rem', color: 'rgba(231,206,142,.7)' }}>{pendingN} bài đang chờ — bạn có thể dán bài tiếp hoặc rời trang, kết quả sẽ có trong Dashboard</span>}
++      </div>
++      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
++        {visible.map(j => (
++          <li key={j.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(0,0,0,.18)', borderRadius: 10, padding: '10px 12px' }}>
++            <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
++              background: j.status === 'done' ? '#6fcf97' : j.status === 'failed' ? '#eb5757' : '#E7CE8E',
++              animation: j.status === 'running' || j.status === 'queued' ? 'pulse 1.4s ease-in-out infinite' : undefined }} />
++            <div style={{ minWidth: 0, flex: 1 }}>
++              <div style={{ color: '#fff', fontSize: '.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
++                <span style={{ color: 'rgba(231,206,142,.7)', marginRight: 6 }}>Task {j.task_type}</span>{j.title || 'Bài viết'}
++              </div>
++              <div style={{ fontSize: '.78rem', color: j.status === 'failed' ? '#f2a3a3' : 'rgba(231,206,142,.55)' }}>
++                {label(j)}{j.status === 'failed' && j.error ? ` — ${j.error}` : ''}
++              </div>
++            </div>
++            {j.status === 'done' && j.evaluation_id && (
++              <button onClick={() => openResult(j)} disabled={busy === j.id} style={btn(true)}>{busy === j.id ? '…' : 'Xem kết quả'}</button>
++            )}
++            {j.status === 'failed' && (<>
++              <button onClick={() => act(j, 'retry')} disabled={busy === j.id} style={btn(true)}>Chấm lại</button>
++              <button onClick={() => act(j, 'dismiss')} disabled={busy === j.id} style={btn(false)}>Bỏ</button>
++            </>)}
++          </li>
++        ))}
++      </ul>
++      {msg && <p style={{ margin: '10px 0 0', fontSize: '.8rem', color: '#f2a3a3' }}>{msg}</p>}
++    </section>
++  );
++}
++
++function btn(primary: boolean): React.CSSProperties {
++  return {
++    fontSize: '.8rem', fontWeight: 600, padding: '6px 12px', borderRadius: 8, cursor: 'pointer', whiteSpace: 'nowrap',
++    border: primary ? 'none' : '1px solid rgba(200,161,75,.35)',
++    background: primary ? 'linear-gradient(135deg,#8A6A28,#E7CE8E 40%,#C8A14B 65%,#A9863A)' : 'transparent',
++    color: primary ? '#11183A' : 'rgba(231,206,142,.8)',
++  };
++}
+diff --git a/lib/grading-jobs.ts b/lib/grading-jobs.ts
+new file mode 100644
+index 0000000..82fc881
+--- /dev/null
++++ b/lib/grading-jobs.ts
+@@ -0,0 +1,91 @@
++import { createAdminSupabase } from '@/lib/supabase-admin';
++import { MAX_IMAGE_BYTES, normaliseImages, runGrading } from '@/lib/grading';
++
++/** Tối đa số bài đang chờ/đang chấm của một người — chặn xếp hàng vô hạn (tốn tiền AI). */
++export const MAX_PENDING_PER_USER = 10;
++/** Số lần thử tối đa cho một bài (lỗi tạm thời như quá tải được thử lại). */
++export const MAX_ATTEMPTS = 3;
++/** Hàm chấm chạy tối đa 120 giây; quá mốc này mà vẫn 'running' thì coi là đã chết và cho chạy lại. */
++export const STALE_RUNNING_MS = 3 * 60 * 1000;
++/** Bài 'queued' quá lâu mà chưa ai nhận (tiến trình nền bị cắt) thì cho chạy lại. */
++export const STALE_QUEUED_MS = 30 * 1000;
++const RETRY_DELAY_MS = 45 * 1000;
++
++const RETRYABLE_CODES = new Set(['AI_UNAVAILABLE', 'AI_TIMEOUT']);
++
++/**
++ * Nhận (claim) rồi chấm một bài trong hàng đợi. An toàn khi gọi trùng: chỉ một lời gọi nhận được
++ * bài nhờ cập nhật có điều kiện trạng thái. Không bao giờ ném lỗi ra ngoài (chạy trong after()).
++ */
++export async function processJob(jobId: string): Promise<void> {
++  let admin: ReturnType<typeof createAdminSupabase>;
++  try { admin = createAdminSupabase(); } catch (e: any) { console.error('[grading-jobs] thiếu service role:', e?.message); return; }
++
++  try {
++    const { data: job } = await admin.from('grading_jobs').select('*').eq('id', jobId).maybeSingle();
++    if (!job) return;
++    const now = Date.now();
++    const claimable = (job.status === 'queued' && new Date(job.run_after).getTime() <= now)
++      || (job.status === 'running' && job.started_at && now - new Date(job.started_at).getTime() > STALE_RUNNING_MS);
++    if (!claimable) return;
++
++    if ((job.attempts ?? 0) >= MAX_ATTEMPTS) {
++      await admin.from('grading_jobs').update({
++        status: 'failed', finished_at: new Date().toISOString(),
++        error: job.error || 'Không chấm được bài này sau nhiều lần thử. Vui lòng bấm "Chấm lại".', error_code: job.error_code || 'MAX_ATTEMPTS',
++      }).eq('id', jobId).eq('status', job.status);
++      return;
++    }
++
++    // Nhận bài: chỉ thành công nếu trạng thái chưa bị ai đổi (điều kiện status + attempts).
++    const { data: claimed } = await admin.from('grading_jobs').update({
++      status: 'running', started_at: new Date().toISOString(), attempts: (job.attempts ?? 0) + 1, error: null, error_code: null,
++    }).eq('id', jobId).eq('status', job.status).eq('attempts', job.attempts ?? 0).select('id').maybeSingle();
++    if (!claimed) return;
++
++    const p = (job.payload || {}) as any;
++    const imgList = normaliseImages(p.images);
++    if (imgList.some(im => Math.ceil((im.data.length * 3) / 4) > MAX_IMAGE_BYTES)) {
++      await admin.from('grading_jobs').update({ status: 'failed', finished_at: new Date().toISOString(), error: 'Ảnh quá lớn (trên 5 MB).', error_code: 'IMAGE_TOO_LARGE' }).eq('id', jobId);
++      return;
++    }
++
++    const { data: u } = await admin.auth.admin.getUserById(job.user_id);
++    const user = { id: job.user_id, user_metadata: u?.user?.user_metadata ?? {} };
++
++    // Lượt miễn phí do LMS cấp: xác định lại tại thời điểm chấm (cờ có thể đã đổi từ lúc xếp hàng).
++    const { data: prof } = await admin.from('profiles').select('free_full_credits').eq('id', job.user_id).maybeSingle();
++    const usingFreeCredit = ((prof as any)?.free_full_credits ?? 0) > 0;
++
++    const r = await runGrading({
++      supabase: admin, user,
++      taskType: p.taskType ?? job.task_type, taskPrompt: p.taskPrompt ?? null, essayText: p.essayText ?? null,
++      imgList, usingFreeCredit,
++    });
++
++    if (r.status === 200) {
++      await admin.from('grading_jobs').update({
++        status: 'done', evaluation_id: r.evaluationId ?? null, payload: {}, finished_at: new Date().toISOString(), error: null, error_code: null,
++      }).eq('id', jobId);
++      return;
++    }
++
++    const code: string | undefined = r.body?.code;
++    const message: string = r.body?.error || 'Không chấm được bài này.';
++    const retryable = (code && RETRYABLE_CODES.has(code)) || r.status === 502;
++    const attempts = (job.attempts ?? 0) + 1;
++    if (retryable && attempts < MAX_ATTEMPTS) {
++      await admin.from('grading_jobs').update({
++        status: 'queued', run_after: new Date(Date.now() + RETRY_DELAY_MS).toISOString(), error: message, error_code: code ?? null,
++      }).eq('id', jobId);
++    } else {
++      // Giữ payload để học viên bấm "Chấm lại" mà không phải dán lại bài.
++      await admin.from('grading_jobs').update({ status: 'failed', finished_at: new Date().toISOString(), error: message, error_code: code ?? null }).eq('id', jobId);
++    }
++  } catch (e: any) {
++    console.error('[grading-jobs] lỗi bất ngờ khi chấm job', jobId, e?.message || e);
++    try {
++      await admin.from('grading_jobs').update({ status: 'queued', run_after: new Date(Date.now() + RETRY_DELAY_MS).toISOString(), error: 'Lỗi hệ thống, đang thử lại.' }).eq('id', jobId).eq('status', 'running');
++    } catch {}
++  }
++}
+diff --git a/lib/grading.ts b/lib/grading.ts
+new file mode 100644
+index 0000000..722ea5d
+--- /dev/null
++++ b/lib/grading.ts
+@@ -0,0 +1,251 @@
++import type { SupabaseClient } from '@supabase/supabase-js';
++import { pushResultToLms } from '@/lib/unicoach';
++import { createAdminSupabase } from '@/lib/supabase-admin';
++import { activationPatch } from '@/lib/activation';
++// Prompt A1 (dẫn chứng → đối chiếu descriptor → band từng tiêu chí → band tổng) dùng chung với
++// /api/external/mock-grade. Bài chấm bằng prompt này có feedback.prompt_version='a1'.
++import { SYSTEM_PROMPT, officialOverall } from '@/lib/grade-essay';
++
++export const PROMPT_VERSION = 'a1';
++export const FREE_EVALS_PER_WEEK = 1;
++export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
++export const MAX_IMAGES = 4;
++export const ALLOWED_MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
++
++export type GradeImage = { data: string; media_type: string };
++export type GradeResult = { status: number; body: any; evaluationId?: string | null };
++
++// Chuyển lỗi thô từ Anthropic API (JSON tiếng Anh, đôi khi lộ chi tiết billing nội bộ)
++// thành thông báo tiếng Việt phù hợp brand voice, để học viên không thấy raw error.
++// Chi tiết gốc vẫn được console.error ở nơi gọi hàm này để tra Vercel logs.
++function friendlyApiError(status: number, raw: string): string {
++let parsed: any = null;
++try { parsed = JSON.parse(raw); } catch {}
++const errType: string = parsed?.error?.type || '';
++const errMsg: string = parsed?.error?.message || '';
++
++if (status === 400 && /credit balance/i.test(errMsg)) {
++return 'Hệ thống chấm bài đang tạm gián đoạn do sự cố kỹ thuật. Đội ngũ UNICOACH đã được thông báo, vui lòng thử lại sau ít phút.';
++}
++if (status === 429 || errType === 'rate_limit_error' || errType === 'overloaded_error') {
++return 'Hệ thống đang có nhiều bài chấm cùng lúc. Vui lòng thử lại sau ít phút.';
++}
++if (status >= 500) {
++return 'Lỗi kết nối với hệ thống AI. Vui lòng thử lại sau ít phút.';
++}
++return 'Không thể chấm bài lúc này. Vui lòng thử lại hoặc liên hệ UNICOACH nếu lỗi này tiếp diễn.';
++}
++
++function currentWeekStart() {
++const now = new Date();
++const day = now.getUTCDay();
++const daysToMonday = day === 0 ? 6 : day - 1;
++const monday = new Date(now);
++monday.setUTCDate(now.getUTCDate() - daysToMonday);
++return monday.toISOString().split('T')[0];
++}
++
++
++export function normaliseImages(images: any, imageBase64?: any, imageType?: any): GradeImage[] {
++  if (Array.isArray(images)) {
++    return images
++      .filter((im: any) => im && typeof im.data === 'string' && im.data.length > 0)
++      .slice(0, MAX_IMAGES)
++      .map((im: any) => ({ data: im.data, media_type: ALLOWED_MEDIA.includes(im.media_type) ? im.media_type : 'image/jpeg' }));
++  }
++  if (imageBase64) return [{ data: imageBase64, media_type: ALLOWED_MEDIA.includes(imageType) ? imageType : 'image/jpeg' }];
++  return [];
++}
++
++/**
++ * Còn được chấm không? `pendingJobs` = số bài đang xếp hàng/đang chấm nền của người này — tính vào
++ * hạn mức để người dùng miễn phí không xếp 5 bài cùng lúc rồi lách hạn mức 1 bài/tuần.
++ */
++export async function evalAllowance(
++  supabase: SupabaseClient, userId: string, pendingJobs = 0,
++): Promise<{ ok: true; usingFreeCredit: boolean } | { ok: false; status: number; body: any }> {
++  const weekStart = currentWeekStart();
++  const quotaOut = { ok: false as const, status: 403, body: { error: 'Hết lượt miễn phí tuần này.', code: 'QUOTA_EXCEEDED' } };
++
++  // C3 — lượt chấm đầy đủ miễn phí do UNICOACH LMS cấp qua cờ writing_free trong token SSO.
++  // Còn lượt thì bỏ qua hạn mức tuần. Cột chỉ có sau khi chạy sql/lms-free-credit.sql.
++  let usingFreeCredit = false;
++  {
++    const { data: p } = await supabase.from('profiles').select('free_full_credits').eq('id', userId).maybeSingle();
++    usingFreeCredit = ((p as any)?.free_full_credits ?? 0) > 0;
++  }
++  // Lượt miễn phí LMS chỉ có 1: đã có bài chờ thì không nhận thêm bài nào dựa vào lượt đó.
++  if (usingFreeCredit) return pendingJobs > 0 ? quotaOut : { ok: true, usingFreeCredit };
++
++  const { data: entitlement, error: entErr } = await supabase.from('user_entitlements')
++    .select('plan, weekly_quota, evals_this_week').eq('user_id', userId).single();
++  if (entErr) {
++    const { count } = await supabase.from('evaluations').select('*', { count: 'exact', head: true })
++      .eq('user_id', userId).gte('created_at', weekStart + 'T00:00:00Z');
++    if ((count ?? 0) + pendingJobs >= FREE_EVALS_PER_WEEK) return quotaOut;
++  } else {
++    const isPaid = ['standard', 'premium'].includes((entitlement as any)?.plan);
++    if (!isPaid && ((entitlement as any)?.evals_this_week ?? 0) + pendingJobs >= ((entitlement as any)?.weekly_quota ?? FREE_EVALS_PER_WEEK)) return quotaOut;
++  }
++  return { ok: true, usingFreeCredit };
++}
++
++/**
++ * Lõi chấm bài: gọi Anthropic (stream) → chấm → lưu `evaluations` → trừ lượt miễn phí / kích hoạt
++ * hạn dùng → đẩy điểm về LMS. Dùng chung cho /api/evaluate (chấm đồng bộ) và hàng đợi chấm nền.
++ * `supabase` là client dùng để ghi `evaluations`/`lesson_progress` (phiên người dùng hoặc service role).
++ */
++export async function runGrading(a: {
++  supabase: SupabaseClient;
++  user: { id: string; user_metadata?: any };
++  taskType: any; taskPrompt: any; essayText: any;
++  imgList: GradeImage[]; lessonId?: any; usingFreeCredit: boolean;
++}): Promise<GradeResult> {
++  const { supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, usingFreeCredit } = a;
++  const hasImages = imgList.length > 0;
++  const API_KEY = process.env.ANTHROPIC_API_KEY;
++  if (!API_KEY) return { status: 500, body: { error: 'ANTHROPIC_API_KEY not set' } };
++  try {
++const userContent: any[] = imgList.map(im => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } }));
++let instruction = `IELTS Task ${taskType || 2}\n\n`;
++instruction += taskPrompt
++? `Task Prompt:\n${taskPrompt}\n\n`
++: `Task Prompt: provided in the attached image(s) - read it from there.\n\n`;
++if (hasImages)
++instruction += `The attached image(s) may contain the task prompt (including any chart, graph, table, map, process or diagram for Task 1) and/or the student's handwritten or typed essay. For Task 1, compare the essay against the actual visual data shown in the image when judging Task Achievement (accuracy of figures, trends and key features).\n\n`;
++instruction += essayText
++? `Student Essay:\n${essayText}`
++: `Student Essay: written in the attached image(s). Transcribe it exactly into the "transcribed_essay" field, then evaluate it.`;
++userContent.push({ type: 'text', text: instruction });
++
++const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
++method: 'POST',
++headers: { 'Content-Type':'application/json', 'x-api-key': API_KEY, 'anthropic-version':'2023-06-01' },
++body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:12000, temperature:0.2, stream:true, system: SYSTEM_PROMPT, messages:[{ role:'user', content: userContent }] }),
++signal: AbortSignal.timeout(105_000), // ngắt trước maxDuration để còn trả JSON lỗi thay vì trang lỗi của Vercel
++});
++
++if (!apiRes.ok || !apiRes.body) {
++const responseText = await apiRes.text();
++console.error(`[evaluate] Anthropic API error ${apiRes.status}:`, responseText);
++return { status: 503, body: { error: friendlyApiError(apiRes.status, responseText), code: 'AI_UNAVAILABLE' } };
++}
++
++// Đọc SSE từ Anthropic, gộp các text_delta thành rawText
++let rawText = '';
++{
++const reader = apiRes.body.getReader();
++const dec = new TextDecoder();
++let buf = '';
++for (;;) {
++const { done, value } = await reader.read();
++if (done) break;
++buf += dec.decode(value, { stream: true });
++const lines = buf.split('\n');
++buf = lines.pop() ?? '';
++for (const line of lines) {
++if (!line.startsWith('data:')) continue;
++const payload = line.slice(5).trim();
++if (!payload || payload === '[DONE]') continue;
++let ev: any;
++try { ev = JSON.parse(payload); } catch { continue; }
++if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') rawText += ev.delta.text || '';
++else if (ev.type === 'error') {
++console.error('[evaluate] Anthropic stream error:', payload);
++return { status: 503, body: { error: friendlyApiError(ev.error?.type === 'overloaded_error' ? 529 : 500, payload), code: 'AI_UNAVAILABLE' } };
++}
++}
++}
++}
++
++let result;
++try { result = JSON.parse(rawText.replace(/```json|```/g,'').trim()); }
++catch { return { status: 502, body: { error: 'AI trả về định dạng không hợp lệ. Vui lòng thử lại.' } }; }
++
++// Band tổng là SỐ SUY RA từ 4 tiêu chí (làm tròn kiểu IELTS) — mô hình khai lệch quá 0.5 thì ghi đè.
++const derivedOverall = officialOverall([result.task_achievement?.band, result.coherence_cohesion?.band, result.lexical_resource?.band, result.grammatical_range?.band]);
++if (derivedOverall != null && (typeof result.overall_band !== 'number' || Math.abs(result.overall_band - derivedOverall) > 0.5)) {
++  console.warn(`[evaluate] overall_band ${result.overall_band} lệch số suy ra ${derivedOverall} — ghi đè`);
++  result.overall_band = derivedOverall;
++}
++result.prompt_version = PROMPT_VERSION;
++
++const essayForCount = essayText || result.transcribed_essay || '';
++const wordCount = essayForCount ? essayForCount.trim().split(/\s+/).filter(Boolean).length : null;
++const { data: evalData, error: insertErr } = await supabase.from('evaluations').insert({
++user_id: user.id, task_type: taskType||2, task_prompt: taskPrompt || '[Đề bài trong ảnh đính kèm]', essay_text: essayText || result.transcribed_essay || null,
++overall_band: result.overall_band??null, ta_band: result.task_achievement?.band??null,
++lr_band: result.lexical_resource?.band??null, gra_band: result.grammatical_range?.band??null,
++cc_band: result.coherence_cohesion?.band??null, feedback: result,
++model_intro: result.model_introduction??null, word_count: wordCount,
++}).select('id').single();
++if (insertErr) console.error('Failed to log evaluation:', insertErr.message);
++
++// C3 — tiêu lượt miễn phí và mở khoá phần chi tiết trong 30 ngày.
++// Mở theo KHOẢNG THỜI GIAN chứ không theo từng bài: nếu khoá lại ngay khi trừ
++// lượt thì học viên tải lại trang là mất luôn bài vừa chấm, đúng lúc họ đang
++// muốn đọc kỹ. Trừ lượt SAU khi chấm xong để lỗi API không ăn mất lượt của họ.
++//
++// Ghi bằng service role: sql/khoa-cot-va-han-dung.sql khoá quyền ghi của trình duyệt
++// vào mọi cột quyền lợi trên profiles (chỉ còn full_name, avatar_url, updated_at),
++// nên client theo phiên đăng nhập sẽ bị từ chối ở đây.
++let admin: ReturnType<typeof createAdminSupabase> | null = null;
++try { admin = createAdminSupabase(); } catch (e: any) { console.error('[evaluate] thiếu service role:', e?.message); }
++if (usingFreeCredit && admin) {
++const until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
++const { error: spendErr } = await admin.from('profiles')
++.update({ free_full_credits: 0, free_full_until: until })
++.eq('id', user.id);
++if (spendErr) console.error('[evaluate] không trừ được lượt miễn phí:', spendErr.message);
++}
++
++// Hạn dùng gói trả phí tính từ BÀI CHẤM ĐẦU TIÊN (lib/activation.ts). Chỉ làm khi bài đã
++// được lưu — chấm hỏng thì không ăn mất ngày của khách. Cột chưa có (chưa chạy SQL) thì
++// select lỗi → bỏ qua, hạn giữ nguyên như cách cũ.
++if (admin && evalData?.id) {
++const { data: cur, error: curErr } = await admin.from('profiles')
++.select('tier_expires_at, tier_pending_days').eq('id', user.id).maybeSingle();
++const patch = !curErr ? activationPatch(cur as any, Date.now()) : null;
++if (patch) {
++const { error: actErr } = await admin.from('profiles').update(patch).eq('id', user.id).not('tier_pending_days', 'is', null);
++if (actErr) console.error('[evaluate] không kích hoạt được hạn dùng:', actErr.message);
++else console.log(`[evaluate] ${user.id} kích hoạt hạn dùng, hết hạn ${patch.tier_expires_at}`);
++}
++}
++
++// UNICOACH LMS: học viên vào qua SSO thì đẩy điểm về hồ sơ học tập bên LMS.
++// Chạy "bắn và quên" — LMS lỗi hay chưa cấu hình cũng không ảnh hưởng việc chấm bài.
++const lmsCode = (user.user_metadata as any)?.lms_student_code;
++if (lmsCode && evalData?.id) {
++  const fb = result?.headline?.vi || result?.summary?.vi || result?.headline?.en || '';
++  void pushResultToLms({
++    studentCode: String(lmsCode),
++    externalId: String(evalData.id),
++    band: result.overall_band ?? null,
++    title: `Writing Task ${taskType || 2} — ${String(taskPrompt || 'Đề trong ảnh').slice(0, 90)}`,
++    feedback: String(fb).slice(0, 4000),
++    detail: {
++      task_achievement: result.task_achievement?.band ?? null,
++      coherence: result.coherence_cohesion?.band ?? null,
++      lexical: result.lexical_resource?.band ?? null,
++      grammar: result.grammatical_range?.band ?? null,
++    },
++  });
++}
++
++// LMS: link evaluation to lesson progress
++if (lessonId && evalData?.id && user?.id) {
++await supabase
++.from('lesson_progress')
++.update({ evaluation_id: evalData.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
++.eq('user_id', user.id)
++.eq('lesson_id', lessonId);
++}
++
++return { status: 200, body: result, evaluationId: evalData?.id ?? null };
++} catch (err: any) {
++if (err?.name === 'TimeoutError' || err?.name === 'AbortError')
++return { status: 504, body: { error: 'AI chấm quá lâu (bài có ảnh thường chậm hơn). Lượt chấm chưa bị trừ — vui lòng thử lại, hoặc dán bài viết dạng chữ để chấm nhanh hơn.', code: 'AI_TIMEOUT' } };
++return { status: 500, body: { error: 'Server error: ' + err.message } };
++}
++}
+diff --git a/sql/grading-jobs.sql b/sql/grading-jobs.sql
+new file mode 100644
+index 0000000..fd1c30b
+--- /dev/null
++++ b/sql/grading-jobs.sql
+@@ -0,0 +1,32 @@
++-- Hàng đợi chấm bài nền (WriteRight). Học viên dán nhiều bài liên tiếp, hệ thống chấm dưới nền
++-- và kết quả hiện ở Dashboard (bảng `evaluations` như thường lệ) — mỗi dòng ở đây là một lượt xếp hàng.
++--
++-- CHỈ THÊM, KHÔNG SỬA GÌ ĐANG CÓ. Chạy một lần trong Supabase → SQL Editor.
++-- Ghi/sửa chỉ qua service role (API server); trình duyệt chỉ ĐỌC được hàng của chính mình.
++
++create table if not exists public.grading_jobs (
++  id             uuid primary key default gen_random_uuid(),
++  user_id        uuid not null references auth.users on delete cascade,
++  status         text not null default 'queued' check (status in ('queued','running','done','failed')),
++  task_type      smallint not null default 2,
++  title          text,                                   -- đoạn đầu đề bài, để hiện trong danh sách
++  payload        jsonb not null default '{}'::jsonb,     -- {taskType, taskPrompt, essayText, images[]} — xoá khi chấm xong
++  evaluation_id  uuid references public.evaluations on delete set null,
++  error          text,
++  error_code     text,
++  attempts       smallint not null default 0,
++  run_after      timestamptz not null default now(),     -- thử lại sau lỗi tạm thời (quá tải, 429)
++  created_at     timestamptz not null default now(),
++  started_at     timestamptz,
++  finished_at    timestamptz
++);
++
++create index if not exists idx_grading_jobs_user_created on public.grading_jobs (user_id, created_at desc);
++create index if not exists idx_grading_jobs_pending on public.grading_jobs (status, run_after) where status in ('queued','running');
++
++alter table public.grading_jobs enable row level security;
++
++drop policy if exists "Users can view own grading jobs" on public.grading_jobs;
++create policy "Users can view own grading jobs" on public.grading_jobs
++  for select using (auth.uid() = user_id);
++-- Không có policy insert/update/delete: chỉ service role (bỏ qua RLS) được ghi.

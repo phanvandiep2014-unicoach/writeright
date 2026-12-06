@@ -18,7 +18,12 @@
 
 :root {
   /* ---- Core palette ---- */
-  --royal-sapphire: #11183A;   /* primary ground */
+  --royal-sapphire: #0A0E24;   /* Sapphire Navy — CHỦ ĐẠO (Master Brand Kit 2026 §4.1) */
+  --deep-sapphire:  #11183A;   /* thẻ / khung / container */
+  --deep-sapphire-2:#161F48;   /* thẻ tối phụ */
+  --gold-foil-hi:   #FFF8EA;   /* Gold Foil Highlight */
+  --academic-glow:  0 0 18px rgba(231,206,142,.35);
+  --radius-btn:     8px;
   --royal-oxblood:  #5A1726;   /* ribbons / accents */
   --imperial-gold:  #C8A14B;   /* ALWAYS as foil gradient, never flat */
   --champagne:      #E7CE8E;   /* highlights */
@@ -29,8 +34,8 @@
 
   /* ---- The one gold treatment. Use this, not a flat gold fill. ---- */
   --gold-foil: linear-gradient(135deg,
-      #8A6A28 0%, #E7CE8E 26%, #C8A14B 48%,
-      #F4E7BC 66%, #A9863A 86%, #8A6A28 100%);
+      #C8A14B 0%, #E7CE8E 25%, #FFF8EA 48%,
+      #E7CE8E 70%, #C8A14B 88%, #8A6A28 100%);
 
   /* ---- Foil cho CHỮ trên nền sáng ----
      Gold-foil là dải vàng nhạt: đặt lên nền giấy thì tương phản chỉ 1.05:1,
@@ -44,7 +49,7 @@
 
   /* ---- Type roles (aliased to next/font variables from layout.tsx) ---- */
   /* CHUẨN CHUNG UNICOACH — xem unicoach-bms/brand/BRAND-FONTS.md
-     Đúng BA font: Cinzel · Prata · EB Garamond. Không thêm font thứ tư.
+     Đúng BỐN font: Cinzel · Prata · EB Garamond · Montserrat (Master Brand Kit 2026 v2.6.0). Không thêm font thứ năm.
      Đã bỏ Cinzel Decorative (không thuộc bộ nhận diện) và Cormorant Garamond
      (trùng vai trò EB Garamond). Hai token cũ giữ làm bí danh để khỏi phải
      sửa hàng trăm điểm gọi inline. */
@@ -53,6 +58,7 @@
   /* Cinzel không có bộ tiếng Việt → ký tự có dấu rơi sang Prata (không phải Times).
      Giống hệt cách LMS khai báo. */
   --font-display:  var(--font-cinzel), 'Cinzel', var(--font-prata), 'Prata', Georgia, serif;                       /* headings, eyebrows, mottos â Latin/EN only */
+  --font-ui:       var(--font-montserrat), 'Montserrat', 'Segoe UI', Arial, sans-serif; /* nhãn UI, nút, số liệu, caption — CÓ tiếng Việt */
   --font-subhead:  var(--font-body);        /* subheads, quotes â Vietnamese-safe */
   --font-body:     var(--font-eb-garamond), 'EB Garamond', serif;             /* body copy â Vietnamese-safe */
 
@@ -103,7 +109,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --wr-bg:        #0A0E24;
-    --wr-surface:   #141C42;
+    --wr-surface:   #11183A;
     --wr-ink:       #EAE3D2;
     --wr-ink-soft:  rgba(234,227,210,.76);
     --wr-ink-faint: rgba(234,227,210,.58);
@@ -113,7 +119,7 @@
     --wr-chart-1:   rgba(231,206,142,.65);
     --wr-chart-accent: var(--imperial-gold);
     --wr-foil:      var(--gold-foil);   /* nền đã tối → quay lại vàng thật */
-    --wr-band:      #101740;
+    --wr-band:      #11183A;
     --shadow-card:  0 2px 4px rgba(0,0,0,.28), 0 14px 34px rgba(0,0,0,.34);
     color-scheme: dark;
   }
@@ -121,7 +127,7 @@
 
 :root[data-theme='dark'] {
   --wr-bg:        #0A0E24;
-  --wr-surface:   #141C42;
+  --wr-surface:   #11183A;
   --wr-ink:       #EAE3D2;
   --wr-ink-soft:  rgba(234,227,210,.76);
   --wr-ink-faint: rgba(234,227,210,.58);
@@ -131,7 +137,7 @@
   --wr-chart-1:   rgba(231,206,142,.65);
   --wr-chart-accent: var(--imperial-gold);
   --wr-foil:      var(--gold-foil);   /* nền đã tối → quay lại vàng thật */
-  --wr-band:      #101740;
+  --wr-band:      #11183A;
   --shadow-card:  0 2px 4px rgba(0,0,0,.28), 0 14px 34px rgba(0,0,0,.34);
   color-scheme: dark;
 }
@@ -278,7 +284,7 @@
 .bandup-band{font-family:var(--font-display);font-weight:700;font-size:64px;line-height:1;margin-top:6px}
 .bandup-motto{font-family:var(--font-subhead);font-style:italic;font-size:20px;color:var(--champagne);margin-top:6px}
 .bandup-note{font-family:var(--font-body);font-size:14.5px;color:rgba(231,206,142,.75);line-height:1.55;margin:12px 0 20px}
-.bandup-btn{padding:11px 22px;border-radius:10px;font-family:var(--font-body);font-size:15px;font-weight:600;cursor:pointer}
+.bandup-btn{padding:11px 22px;border-radius:8px;font-family:var(--font-ui);font-size:14px;font-weight:600;cursor:pointer}
 @keyframes bandupIn{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion: reduce){.bandup-overlay,.bandup-card{animation:none}}
 
@@ -310,3 +316,11 @@
 .theme-toggle:hover { background: rgba(200,161,75,.12); border-color: rgba(200,161,75,.55); }
 .theme-toggle:focus-visible { outline: 2px solid var(--champagne); outline-offset: 2px; }
 .theme-toggle svg { width: 17px; height: 17px; display: block; }
+
+
+/* ===== MASTER BRAND KIT 2026 v2.6.0 — UI font + nút foil + thẻ ===== */
+.champagne-foil-btn{background:linear-gradient(135deg,#C8A14B 0%,#E7CE8E 28%,#FFF6DB 50%,#E7CE8E 72%,#8A6A28 100%)!important;color:#0A0E24!important;font-family:var(--font-ui);font-weight:700!important;box-shadow:0 4px 16px rgba(200,161,75,.35),inset 0 1px 1px rgba(255,255,255,.6)!important;border-radius:var(--radius-btn);transition:all .3s ease}
+.champagne-foil-btn:hover{transform:translateY(-1.5px);box-shadow:0 6px 24px rgba(231,206,142,.6),inset 0 1px 2px rgba(255,255,255,.8)!important}
+.champagne-outline-btn{background:transparent;color:#E7CE8E;border:1px solid #C8A14B;border-radius:var(--radius-btn);font-family:var(--font-ui)}
+.academic-glow{box-shadow:var(--academic-glow)}
+h1,h2,h3,h4{font-weight:400}

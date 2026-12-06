@@ -1,0 +1,26 @@
+diff --git a/app/api/external/mock-grade/route.ts b/app/api/external/mock-grade/route.ts
+index 746939a..cd0b1ba 100644
+--- a/app/api/external/mock-grade/route.ts
++++ b/app/api/external/mock-grade/route.ts
+@@ -4,7 +4,7 @@ import { gradeEssayText } from '@/lib/grade-essay';
+ import { task1ToText } from '@/lib/writing-tasks';
+ import { resolvePaper } from '@/lib/weekly-papers';
+ 
+-export const maxDuration = 180;   // hai lượt chấm GỌN chạy song song, mỗi lượt ~30–60 giây (bài viết lại lấy riêng ở mock-rewrite)
++export const maxDuration = 300;   // hai lượt chấm GỌN chạy song song, mỗi lượt ~30–60 giây (bài viết lại lấy riêng ở mock-rewrite)
+ 
+ const words = (s: string) => (s.trim().match(/\S+/g) || []).length;
+ const half = (avg: number) => { const f = avg - Math.floor(avg); return f < 0.25 ? Math.floor(avg) : f < 0.75 ? Math.floor(avg) + 0.5 : Math.floor(avg) + 1; };
+diff --git a/lib/grade-essay.ts b/lib/grade-essay.ts
+index 5ea4891..1892546 100644
+--- a/lib/grade-essay.ts
++++ b/lib/grade-essay.ts
+@@ -94,7 +94,7 @@ export async function gradeEssayText(o: { taskType: 1 | 2; taskPrompt: string; e
+     messages: [{ role: 'user', content: [{ type: 'text', text: instruction }] }] });
+   // Thu lai khi Anthropic qua tai/gioi han toc do (429, 529, 5xx) hoac loi mang: nhieu bai cham cung luc (thi thu) hay gap.
+   // Tong ngan sach 160 giay (route mock-grade co maxDuration 180 giay); ton trong header retry-after; cho tang dan + jitter.
+-  const BUDGET_MS = 160_000, MAX_RETRIES = 3;
++  const BUDGET_MS = o.lean ? 280_000 : 160_000, MAX_RETRIES = 3;   // lean = thi thu (route mock-grade maxDuration 300s)
+   const t0 = Date.now();
+   let res: Response | null = null;
+   let raw = '';
