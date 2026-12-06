@@ -384,7 +384,7 @@ if (!res.ok || data.error) {
 if (data.code === 'AUTH_REQUIRED') { track('auth_required', '/evaluate'); setNeedsLogin(true); return; }
 throw new Error(data.error);
 }
-track('evaluate_done', '/evaluate');
+// "evaluate_done" giờ được ghi phía máy chủ trong lib/grading.ts (đủ 100% bài) — không gửi từ đây nữa để khỏi đếm đôi.
 setResult(data);
 try { localStorage.removeItem(LS_PROMPT); localStorage.removeItem(LS_ESSAY); } catch {}
 window.scrollTo({ top: 0, behavior: 'smooth' });

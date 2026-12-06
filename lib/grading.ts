@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pushResultToLms } from '@/lib/unicoach';
+import { sendLmsEvents } from '@/lib/lms-events';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { activationPatch } from '@/lib/activation';
 import { MEMBER_LABEL, MEMBER_WRITING_PER_30D, isMemberPlan } from '@/lib/membership';
@@ -235,6 +236,24 @@ cc_band: result.coherence_cohesion?.band??null, feedback: result,
 model_intro: result.model_introduction??null, word_count: wordCount,
 }).select('id').single();
 if (insertErr) console.error('Failed to log evaluation:', insertErr.message);
+
+// Ghi "chấm xong" PHÍA MÁY CHỦ (audit CEO 07/12/2026, P1-7) — trình duyệt chỉ ghi được ~15% số bài
+// (đóng tab, chặn script, chấm qua hàng đợi/LMS). Một nguồn duy nhất: app/evaluate/page.tsx không gửi nữa.
+// Lỗi ở đây không bao giờ làm hỏng kết quả chấm.
+if (evalData?.id) {
+  try {
+    const adminEv = createAdminSupabase();
+    const { data: prof } = await adminEv.from('profiles').select('lms_student_code').eq('id', user.id).maybeSingle();
+    await Promise.allSettled([
+      adminEv.from('funnel_events').insert({ user_id: user.id, event: 'evaluate_done', path: '/evaluate' }),
+      sendLmsEvents([{
+        id: 'eval:' + evalData.id, name: 'evaluate_done', ts: new Date().toISOString(),
+        student_code: (prof as any)?.lms_student_code || null,
+        props: { band: result.overall_band ?? null, task: taskType || 2, words: wordCount, skill: 'writing' },
+      }]),
+    ]);
+  } catch (e: any) { console.error('[evaluate] ghi sự kiện chấm xong:', e?.message); }
+}
 
 // C3 — tiêu lượt miễn phí và mở khoá phần chi tiết trong 30 ngày.
 // Mở theo KHOẢNG THỜI GIAN chứ không theo từng bài: nếu khoá lại ngay khi trừ
