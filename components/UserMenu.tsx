@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase-browser';
 import { withBase } from '@/lib/base-path';
+import { LMS_APP_URL } from '@/components/LmsGateLink';
 
 type U = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string } };
 
@@ -121,6 +122,9 @@ export default function UserMenu() {
           <Link href="/evaluate" role="menuitem" onClick={() => setOpen(false)} style={menuItem}>
             Chấm bài mới
           </Link>
+          <a href={LMS_APP_URL} target="_blank" rel="noopener" role="menuitem" onClick={() => setOpen(false)} style={menuItem}>
+            Vào UNICOACH LMS ↗
+          </a>
           <div style={{ height: 1, background: 'rgba(200,161,75,.15)', margin: '4px 0' }} />
           <button role="menuitem" onClick={logout} style={{ ...menuItem, width: '100%', textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer' }}>
             Đăng xuất

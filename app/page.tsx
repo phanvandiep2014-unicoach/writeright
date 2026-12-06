@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import UserMenu from '@/components/UserMenu';
+import LmsGateLink from '@/components/LmsGateLink';
 import { RoyalIcon } from '@/components/RoyalIcons';
 import ProofStats from '@/components/ProofStats';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -40,6 +41,7 @@ export default function Home() {
             <ThemeToggle />
             <Link href="/courses" className="app-nav-link" style={{ fontSize: 14 }}>Khóa học</Link>
             <Link href="/mock" className="app-nav-link" style={{ fontSize: 14 }}>Thi thử</Link>
+            <LmsGateLink style={{ fontSize: 14 }} />
             <UserMenu />
             <Link href="/evaluate" className="btn-royal hidden sm:inline-block" style={{ fontSize: 14, padding: '9px 18px' }}>Chấm bài ngay</Link>
           </div>

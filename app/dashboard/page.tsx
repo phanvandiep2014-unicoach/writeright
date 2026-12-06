@@ -9,6 +9,7 @@ import { GoalRitual } from '@/components/GoalRitual';
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { MentorNote } from '@/components/MentorNote';
 import { GradingQueue } from '@/components/GradingQueue';
+import LmsGateLink from '@/components/LmsGateLink';
 import { withBase } from '@/lib/base-path';
 
 type Evaluation = {
@@ -177,6 +178,7 @@ export default function DashboardPage() {
           <Link href="/practice" className="app-nav-link">Luyện tập</Link>
           <Link href="/courses" className="app-nav-link">Khóa học</Link>
           <Link href="/mock" className="app-nav-link">Thi thử</Link>
+          <LmsGateLink />
           {(profile?.role === 'admin' || profile?.role === 'teacher') && (
             <Link href="/admin/courses" className="app-nav-link" style={{ fontSize: '.8rem', opacity: .7 }}>⚙ Admin</Link>
           )}

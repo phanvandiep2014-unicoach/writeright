@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase-browser';
 import { withBase } from '@/lib/base-path';
+import LmsGateLink from '@/components/LmsGateLink';
 
 type Course = {
   id: string;
@@ -59,6 +60,7 @@ export default function CoursesPage() {
           <Link href="/mock" className="app-nav-link">Thi thử</Link>
           <Link href="/evaluate" className="app-nav-link">Chấm bài</Link>
           <Link href="/dashboard" className="app-nav-link">Dashboard</Link>
+          <LmsGateLink />
         </div>
       </header>
       <main className="max-w-4xl mx-auto px-6 py-12">
