@@ -1,4 +1,5 @@
 import { recordAiUsage } from '@/lib/ai-budget';
+import { EVAL_MODEL, takesEffort } from '@/lib/claude-call';
 /**
  * Tổng hợp một lượt Thi thử Writing thành MỘT báo cáo cho cả hai phần.
  *
@@ -208,9 +209,11 @@ export async function POST(req: NextRequest) {
           'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 3000,
-          temperature: 0.3,
+          model: EVAL_MODEL,
+          // Sonnet 5.5 không nhận temperature; suy nghĩ ít (effort low) vì đây chỉ là tổng hợp, và
+          // max_tokens tính cả phần suy nghĩ nên để rộng hơn 3000 cũ.
+          max_tokens: 8000,
+          ...(takesEffort(EVAL_MODEL) ? { output_config: { effort: 'low' } } : {}),
           // Prompt hệ thống không đổi giữa các lượt thi → cache lại, chỉ trả
           // tiền đầy đủ cho lần đầu trong mỗi 5 phút.
           system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
@@ -223,7 +226,7 @@ export async function POST(req: NextRequest) {
         reportError = 'Chưa tạo được phần tổng hợp hai bài. Điểm và phần thời gian bên dưới vẫn đầy đủ.';
       } else {
         const data = await apiRes.json();
-        await recordAiUsage('mock-report', 'claude-sonnet-4-6', data.usage);
+        await recordAiUsage('mock-report', EVAL_MODEL, data.usage);
         const raw = (data.content ?? []).map((b: any) => b.text ?? '').join('');
         report = JSON.parse(raw.replace(/```json|```/g, '').trim());
       }

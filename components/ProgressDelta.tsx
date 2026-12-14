@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase-browser';
+import { PROMPT_VERSION as CURRENT_PROMPT } from '@/lib/grading-rubric';
 
 /**
  * <ProgressDelta> — so sánh bài vừa chấm với bài GẦN NHẤT CÙNG DẠNG của chính
@@ -124,10 +125,14 @@ export function ProgressDelta({
     ? prev.feedback.error_corrections.length
     : -1;
   const dErrors = prevErrors >= 0 ? current.error_count - prevErrors : null;
-  // Bài trước chấm bằng prompt cũ (trước 04/10/2026, chưa có feedback.prompt_version='a1'),
-  // bài này chấm bằng prompt A1 — chặt hơn vì mỗi band phải dựa trên dẫn chứng. Nói rõ để
-  // học viên không hiểu nhầm một lần tụt band là mình viết kém đi.
-  const methodChanged = prev.feedback?.prompt_version !== 'a1';
+  // Bài trước chấm bằng cách cũ hơn bài này (bài mới nhất luôn chấm bằng CURRENT_PROMPT):
+  // trước 04/10/2026 chưa có prompt_version; 'a1' = band dựa trên dẫn chứng; 'a2' = đối chiếu
+  // mô tả band chính thức, đếm từ bằng hệ thống, đánh dấu 10–25 lỗi. Nói rõ để học viên không
+  // hiểu nhầm một lần tụt band (hay số lỗi tăng) là mình viết kém đi.
+  const prevVersion: string | undefined = prev.feedback?.prompt_version;
+  const methodChanged = prevVersion !== CURRENT_PROMPT;
+  // Từ a2 hệ thống đánh dấu nhiều lỗi hơn hẳn, nên so số lỗi với bài chấm cách cũ là khập khiễng.
+  const showErrorDelta = dErrors !== null && !methodChanged;
 
   return (
     <div className="bg-navy-800 border border-navy-700 rounded-2xl px-6 py-5">
@@ -230,14 +235,24 @@ export function ProgressDelta({
 
       {methodChanged && (
         <p className="mt-4 pt-4 border-t border-navy-700/50 text-sm text-navy-400 leading-relaxed">
-          Lưu ý: từ 04/10/2026 WriteRight chấm theo cách mới — mỗi band phải dựa trên câu trích từ chính bài của bạn
-          (xem “Căn cứ chấm” ở từng tiêu chí), nên thường chặt hơn trước. Bài lần trước được chấm theo cách cũ,
-          vì vậy chênh lệch lần này chưa hẳn phản ánh bài viết của bạn tốt lên hay kém đi.
+          {prevVersion === 'a1' ? (
+            <>
+              Lưu ý: từ 12/2026 WriteRight chấm chi tiết hơn — đối chiếu từng tiêu chí với mô tả band chính thức,
+              hệ thống tự đếm số từ và đánh dấu nhiều lỗi hơn. Bài lần trước được chấm theo cách cũ, vì vậy chênh lệch
+              lần này chưa hẳn phản ánh bài viết của bạn tốt lên hay kém đi.
+            </>
+          ) : (
+            <>
+              Lưu ý: WriteRight đã đổi cách chấm — mỗi band phải dựa trên câu trích từ chính bài của bạn và được đối chiếu
+              với mô tả band chính thức, nên thường chặt hơn trước. Bài lần trước được chấm theo cách cũ, vì vậy chênh
+              lệch lần này chưa hẳn phản ánh bài viết của bạn tốt lên hay kém đi.
+            </>
+          )}
         </p>
       )}
 
       {/* Số lỗi được đánh dấu */}
-      {dErrors !== null && (
+      {showErrorDelta && dErrors !== null && (
         <div className="mt-4 pt-4 border-t border-navy-700/50 flex items-center gap-2 flex-wrap">
           <span className="text-sm font-mono text-navy-500 uppercase tracking-wider">Lỗi được đánh dấu</span>
           <span className="font-mono tabular-nums text-base text-navy-300">

@@ -1,5 +1,6 @@
 'use client';
 import CriterionEvidence from '@/components/CriterionEvidence';
+import { WhyNotHigher, TaskChecklist, ParagraphFeedback, ErrorMeta, NextBandRewrite, GradingNote } from '@/components/GradingDetailA2';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { GradingQueue } from '@/components/GradingQueue';
 import Link from 'next/link';
@@ -37,8 +38,8 @@ spelling: { label: 'Spelling', vi: 'Chính tả', color: '#D678AE' },
 };
 const catOf = (c?: string) => (c && CAT_STYLE[c]) ? c : 'grammar';
 
-type ErrCorr = { original: string; corrected: string; category?: string; explanation: Bi };
-type CriterionResult = { band: number; feedback: Bi; improvements: Bi[]; evidence?: string[]; descriptor_match?: string };
+type ErrCorr = { original: string; corrected: string; category?: string; explanation: Bi; type?: string; severity?: string; criterion?: string };
+type CriterionResult = { band: number; feedback: Bi; improvements: Bi[]; evidence?: string[]; descriptor_match?: string; why_not_higher?: Bi };
 type EvalResult = {
 overall_band: number;
 band_descriptor: string;
@@ -55,6 +56,14 @@ model_introduction: string;
 model_rewrite?: string;
 transcribed_essay?: string;
 language_insights?: any;
+// Có từ prompt A2 (12/2026); bài cũ không có.
+prompt_version?: string;
+task_checklist?: any[];
+paragraph_feedback?: any[];
+next_band_rewrite?: { target_band?: number; text?: string };
+word_count?: number;
+adjustments?: string[];
+second_reading?: any;
 };
 
 const CRITERIA = [
@@ -657,6 +666,10 @@ boxShadow: isActive ? `0 0 0 2px ${CAT_STYLE[cat].color}88` : 'none',
 </div>
 )}
 
+{/* ── Checklist yêu cầu đề (A2) ── */}
+<TaskChecklist items={result.task_checklist} />
+<GradingNote fb={result} />
+
 {/* ── Criteria Detail Cards ── */}
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 {CRITERIA.map((c) => {
@@ -684,6 +697,7 @@ style={{ color: c.color, background: c.bg }}>{c.label}</span>
 </ul>
 )}
 {isOpen && <CriterionEvidence evidence={d.evidence} descriptorMatch={d.descriptor_match} color={c.color} />}
+{isOpen && <WhyNotHigher f={d.why_not_higher} band={d.band} color={c.color} />}
 <div className="text-xs font-mono text-navy-500 mt-3">{isOpen ? '▲ Thu gọn' : (d.evidence?.length ? '▼ Xem căn cứ chấm & gợi ý cải thiện' : '▼ Xem gợi ý cải thiện')}</div>
 </button>
 );
@@ -708,8 +722,9 @@ const cat = catOf(c.category);
 return (
 <div key={i} onClick={() => foundIdx.has(i) && jumpToErr(i)}
 className={`px-6 py-4 transition ${foundIdx.has(i) ? 'cursor-pointer hover:bg-white/[0.03]' : ''} ${activeErr === i ? 'bg-white/[0.04]' : ''}`}>
-<div className="flex items-center gap-2 mb-2">
+<div className="flex items-center gap-2 mb-2 flex-wrap">
 <span className="inline-block text-xs font-mono uppercase tracking-widest px-2.5 py-1 rounded-full" style={{ color: CAT_STYLE[cat].color, background: CAT_STYLE[cat].color + '22' }}>{CAT_STYLE[cat].label}</span>
+<ErrorMeta err={c} />
 {foundIdx.has(i) && <span className="text-xs text-navy-500 font-mono">↑ xem trong bài</span>}
 </div>
 <div className="flex items-start gap-3 flex-wrap mb-1.5 text-base">
@@ -724,6 +739,9 @@ className={`px-6 py-4 transition ${foundIdx.has(i) ? 'cursor-pointer hover:bg-wh
 </div>
 </div>
 )}
+
+{/* ── Nhận xét từng đoạn (A2) ── */}
+<ParagraphFeedback items={result.paragraph_feedback} />
 
 {/* ── Language Insights ── */}
 {result.language_insights && (
@@ -801,6 +819,9 @@ return (
 <p className="text-base text-navy-100 leading-relaxed italic pl-3">{result.model_introduction}</p>
 </div>
 )}
+
+{/* ── Bài viết lại cao hơn một band (A2) ── */}
+<NextBandRewrite data={result.next_band_rewrite} />
 
 {/* ── Model Rewrite (full essay) ── */}
 {result.model_rewrite && (

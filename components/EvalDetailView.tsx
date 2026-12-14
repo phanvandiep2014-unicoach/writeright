@@ -1,5 +1,6 @@
 'use client';
 import CriterionEvidence from '@/components/CriterionEvidence';
+import { WhyNotHigher, TaskChecklist, ParagraphFeedback, ErrorMeta, NextBandRewrite, GradingNote } from '@/components/GradingDetailA2';
 import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import BandDisclaimer from './BandDisclaimer';
@@ -317,6 +318,10 @@ export default function EvalDetailView({ row }: { row: any }) {
         </div>
       )}
 
+      {/* ── Checklist yêu cầu đề (A2) ── */}
+      <TaskChecklist items={fb?.task_checklist} />
+      <GradingNote fb={fb} />
+
       {/* ── Criteria detail ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {CRITERIA.map((c, idx) => {
@@ -341,6 +346,7 @@ export default function EvalDetailView({ row }: { row: any }) {
                 </ul>
               )}
               <CriterionEvidence evidence={d.evidence} descriptorMatch={d.descriptor_match} color={c.color} />
+              <WhyNotHigher f={d.why_not_higher} band={bands[idx] || d.band} color={c.color} />
             </div>
           );
         })}
@@ -364,8 +370,9 @@ export default function EvalDetailView({ row }: { row: any }) {
               return (
                 <div key={i} onClick={() => foundIdx.has(i) && jumpToErr(i)}
                   className={`px-6 py-4 transition ${foundIdx.has(i) ? 'cursor-pointer hover:bg-white/[0.03]' : ''} ${activeErr === i ? 'bg-white/[0.04]' : ''}`}>
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
                     <span className="inline-block text-xs font-mono uppercase tracking-widest px-2.5 py-1 rounded-full" style={{ color: CAT_STYLE[cat].color, background: CAT_STYLE[cat].color + '22' }}>{CAT_STYLE[cat].label}</span>
+                    <ErrorMeta err={c} />
                     {foundIdx.has(i) && <span className="text-xs text-navy-500 font-mono">↑ xem trong bài</span>}
                   </div>
                   <div className="flex items-start gap-3 flex-wrap mb-1.5 text-base">
@@ -380,6 +387,9 @@ export default function EvalDetailView({ row }: { row: any }) {
           </div>
         </div>
       )}
+
+      {/* ── Nhận xét từng đoạn (A2) ── */}
+      <ParagraphFeedback items={fb?.paragraph_feedback} />
 
       {/* ── Language insights ── */}
       {fb?.language_insights && (
@@ -460,6 +470,9 @@ export default function EvalDetailView({ row }: { row: any }) {
           <p className="text-base text-navy-100 leading-relaxed italic pl-3">{fb.model_introduction}</p>
         </div>
       )}
+
+      {/* ── Bài viết lại cao hơn một band (A2) ── */}
+      <NextBandRewrite data={fb?.next_band_rewrite} />
 
       {/* ── Model rewrite ── */}
       {fb?.model_rewrite && (

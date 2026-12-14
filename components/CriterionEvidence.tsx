@@ -1,6 +1,6 @@
 /**
  * "Căn cứ chấm" dưới mỗi tiêu chí — dẫn chứng trích từ bài + descriptor tương ứng.
- * Chỉ có ở bài chấm bằng prompt A1 (feedback.prompt_version = 'a1'); bài cũ không có
+ * Có ở bài chấm bằng prompt A1 trở đi (feedback.prompt_version = 'a1' hoặc 'a2'); bài cũ không có
  * hai trường này nên component tự ẩn.
  */
 export default function CriterionEvidence({ evidence, descriptorMatch, color }: {

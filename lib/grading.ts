@@ -4,12 +4,12 @@ import { sendLmsEvents } from '@/lib/lms-events';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { activationPatch } from '@/lib/activation';
 import { MEMBER_LABEL, MEMBER_WRITING_PER_30D, isMemberPlan } from '@/lib/membership';
-import { alertAuthError, alertBudgetExhausted, budgetTight, isBudgetError, recordAiUsage } from '@/lib/ai-budget';
-// Prompt A1 (dẫn chứng → đối chiếu descriptor → band từng tiêu chí → band tổng) dùng chung với
-// /api/external/mock-grade. Bài chấm bằng prompt này có feedback.prompt_version='a1'.
-import { SYSTEM_PROMPT, officialOverall } from '@/lib/grade-essay';
+import { budgetTight } from '@/lib/ai-budget';
+// Bộ chấm A2 (dẫn chứng → descriptor → band từng tiêu chí → band tổng, thêm checklist đề, lý do chưa lên band,
+// lỗi chi tiết, nhận xét từng đoạn) dùng chung với /api/external/mock-grade. feedback.prompt_version='a2'.
+import { ClaudeError, EVAL_MODEL, PREMIUM_EVAL_MODEL, PROMPT_VERSION, gradeCore } from '@/lib/grade-essay';
 
-export const PROMPT_VERSION = 'a1';
+export { PROMPT_VERSION };
 export const FREE_EVALS_PER_WEEK = 1;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGES = 4;
@@ -17,27 +17,6 @@ export const ALLOWED_MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gi
 
 export type GradeImage = { data: string; media_type: string };
 export type GradeResult = { status: number; body: any; evaluationId?: string | null };
-
-// Chuyển lỗi thô từ Anthropic API (JSON tiếng Anh, đôi khi lộ chi tiết billing nội bộ)
-// thành thông báo tiếng Việt phù hợp brand voice, để học viên không thấy raw error.
-// Chi tiết gốc vẫn được console.error ở nơi gọi hàm này để tra Vercel logs.
-function friendlyApiError(status: number, raw: string): string {
-let parsed: any = null;
-try { parsed = JSON.parse(raw); } catch {}
-const errType: string = parsed?.error?.type || '';
-const errMsg: string = parsed?.error?.message || '';
-
-if (status === 400 && /credit balance/i.test(errMsg)) {
-return 'Hệ thống chấm bài đang tạm gián đoạn do sự cố kỹ thuật. Đội ngũ UNICOACH đã được thông báo, vui lòng thử lại sau ít phút.';
-}
-if (status === 429 || errType === 'rate_limit_error' || errType === 'overloaded_error') {
-return 'Hệ thống đang có nhiều bài chấm cùng lúc. Vui lòng thử lại sau ít phút.';
-}
-if (status >= 500) {
-return 'Lỗi kết nối với hệ thống AI. Vui lòng thử lại sau ít phút.';
-}
-return 'Không thể chấm bài lúc này. Vui lòng thử lại hoặc liên hệ UNICOACH nếu lỗi này tiếp diễn.';
-}
 
 function currentWeekStart() {
 const now = new Date();
@@ -64,6 +43,22 @@ export function normaliseImages(images: any, imageBase64?: any, imageType?: any)
   }
   if (imageBase64) return [{ data: imageBase64, media_type: ALLOWED_MEDIA.includes(imageType) ? imageType : 'image/jpeg' }];
   return [];
+}
+
+/**
+ * Model chấm theo gói: Laureate (gói cao nhất) còn hạn → Opus 5.5 (PREMIUM_EVAL_MODEL), còn lại Sonnet 5.5.
+ * "Còn hạn" = view user_entitlements đọc ra gói trả phí (hết hạn thì đọc thành 'free'); member_plan
+ * vẫn giữ 'laureate' sau khi hết hạn nên phải xét cả hai. Lỗi đọc → model thường, không chặn việc chấm.
+ */
+export async function gradingModelFor(supabase: SupabaseClient, userId: string): Promise<string> {
+  try {
+    const [{ data: ent }, { data: prof }] = await Promise.all([
+      supabase.from('user_entitlements').select('plan').eq('user_id', userId).maybeSingle(),
+      supabase.from('profiles').select('member_plan').eq('id', userId).maybeSingle(),
+    ]);
+    const paid = ['standard', 'premium'].includes((ent as any)?.plan);
+    return paid && (prof as any)?.member_plan === 'laureate' ? PREMIUM_EVAL_MODEL : EVAL_MODEL;
+  } catch { return EVAL_MODEL; }
 }
 
 /**
@@ -146,85 +141,27 @@ export async function runGrading(a: {
 }): Promise<GradeResult> {
   const { supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, usingFreeCredit } = a;
   const lmsRef = cleanLmsRef(a.lmsRef);
-  const hasImages = imgList.length > 0;
   const API_KEY = process.env.ANTHROPIC_API_KEY;
   if (!API_KEY) return { status: 500, body: { error: 'ANTHROPIC_API_KEY not set' } };
   try {
-const userContent: any[] = imgList.map(im => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } }));
-let instruction = `IELTS Task ${taskType || 2}\n\n`;
-instruction += taskPrompt
-? `Task Prompt:\n${taskPrompt}\n\n`
-: `Task Prompt: provided in the attached image(s) - read it from there.\n\n`;
-if (hasImages)
-instruction += `The attached image(s) may contain the task prompt (including any chart, graph, table, map, process or diagram for Task 1) and/or the student's handwritten or typed essay. For Task 1, compare the essay against the actual visual data shown in the image when judging Task Achievement (accuracy of figures, trends and key features).\n\n`;
-instruction += essayText
-? `Student Essay:\n${essayText}`
-: `Student Essay: written in the attached image(s). Transcribe it exactly into the "transcribed_essay" field, then evaluate it.`;
-userContent.push({ type: 'text', text: instruction });
-
-const t0 = Date.now();
-const apiRes = await fetch('https://api.anthropic.com/v1/messages', {
-method: 'POST',
-headers: { 'Content-Type':'application/json', 'x-api-key': API_KEY, 'anthropic-version':'2023-06-01' },
-body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:12000, temperature:0.2, stream:true, system: SYSTEM_PROMPT, messages:[{ role:'user', content: userContent }] }),
-signal: AbortSignal.timeout(285_000), // ngắt trước maxDuration để còn trả JSON lỗi thay vì trang lỗi của Vercel
-});
-
-if (!apiRes.ok || !apiRes.body) {
-const responseText = await apiRes.text();
-console.error(`[evaluate] Anthropic API error ${apiRes.status}:`, responseText);
-// Hết tiền / chạm hạn mức chi tiêu: báo admin ngay; nơi gọi xếp bài vào hàng chờ (code AI_BUDGET) thay vì báo lỗi.
-if (isBudgetError(apiRes.status, responseText)) {
-await alertBudgetExhausted(responseText);
-return { status: 503, body: { error: 'Hệ thống chấm đang tạm dừng vài giờ. Bài của bạn đã được giữ lại và sẽ tự chấm khi mở lại — xem ở mục "Bài chờ chấm".', code: 'AI_BUDGET' } };
+// Gói Laureate (gói cao nhất, còn hạn) chấm bằng Opus 5.5; còn lại Sonnet 5.5.
+const model = await gradingModelFor(supabase, user.id);
+let graded;
+try {
+  graded = await gradeCore({
+    taskType: Number(taskType) === 1 ? 1 : 2, taskPrompt: taskPrompt || null, essayText: essayText || null,
+    images: imgList, variant: 'full', model, budgetMs: 280_000, source: 'evaluate',
+  });
+} catch (e: any) {
+  if (e instanceof ClaudeError) {
+    if (e.code === 'AI_BUDGET') return { status: 503, body: { error: 'Hệ thống chấm đang tạm dừng vài giờ. Bài của bạn đã được giữ lại và sẽ tự chấm khi mở lại — xem ở mục "Bài chờ chấm".', code: 'AI_BUDGET' } };
+    if (e.code === 'AI_TIMEOUT') throw Object.assign(new Error(e.message), { name: 'TimeoutError' });
+    return { status: e.status, body: { error: e.message, code: e.code } };
+  }
+  throw e;
 }
-await alertAuthError(apiRes.status, responseText, 'evaluate');
-return { status: 503, body: { error: friendlyApiError(apiRes.status, responseText), code: 'AI_UNAVAILABLE' } };
-}
-
-// Đọc SSE từ Anthropic, gộp các text_delta thành rawText
-let rawText = '';
-let inTok: number | null = null, outTok: number | null = null, stopReason: string | null = null;
-{
-const reader = apiRes.body.getReader();
-const dec = new TextDecoder();
-let buf = '';
-for (;;) {
-const { done, value } = await reader.read();
-if (done) break;
-buf += dec.decode(value, { stream: true });
-const lines = buf.split('\n');
-buf = lines.pop() ?? '';
-for (const line of lines) {
-if (!line.startsWith('data:')) continue;
-const payload = line.slice(5).trim();
-if (!payload || payload === '[DONE]') continue;
-let ev: any;
-try { ev = JSON.parse(payload); } catch { continue; }
-if (ev.type === 'message_start') inTok = ev.message?.usage?.input_tokens ?? inTok;
-else if (ev.type === 'message_delta') { outTok = ev.usage?.output_tokens ?? outTok; stopReason = ev.delta?.stop_reason ?? stopReason; }
-else if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') rawText += ev.delta.text || '';
-else if (ev.type === 'error') {
-console.error('[evaluate] Anthropic stream error:', payload);
-return { status: 503, body: { error: friendlyApiError(ev.error?.type === 'overloaded_error' ? 529 : 500, payload), code: 'AI_UNAVAILABLE' } };
-}
-}
-}
-}
-
-console.log(`[evaluate] grading done ${((Date.now() - t0) / 1000).toFixed(1)}s in=${inTok} out=${outTok} stop=${stopReason} images=${imgList.length} task=${taskType || 2} prompt=${PROMPT_VERSION}`);
-await recordAiUsage('evaluate', 'claude-sonnet-4-6', { input_tokens: inTok, output_tokens: outTok });
-let result;
-try { result = JSON.parse(rawText.replace(/```json|```/g,'').trim()); }
-catch { return { status: 502, body: { error: 'AI trả về định dạng không hợp lệ. Vui lòng thử lại.' } }; }
-
-// Band tổng là SỐ SUY RA từ 4 tiêu chí (làm tròn kiểu IELTS) — mô hình khai lệch quá 0.5 thì ghi đè.
-const derivedOverall = officialOverall([result.task_achievement?.band, result.coherence_cohesion?.band, result.lexical_resource?.band, result.grammatical_range?.band]);
-if (derivedOverall != null && (typeof result.overall_band !== 'number' || Math.abs(result.overall_band - derivedOverall) > 0.5)) {
-  console.warn(`[evaluate] overall_band ${result.overall_band} lệch số suy ra ${derivedOverall} — ghi đè`);
-  result.overall_band = derivedOverall;
-}
-result.prompt_version = PROMPT_VERSION;
+const result = graded.result;
+console.log(`[evaluate] grading done model=${graded.model} images=${imgList.length} task=${taskType || 2} prompt=${PROMPT_VERSION} band=${result.overall_band}${result.second_reading ? ' (2 readings)' : ''}`);
 
 const essayForCount = essayText || result.transcribed_essay || '';
 const wordCount = essayForCount ? essayForCount.trim().split(/\s+/).filter(Boolean).length : null;

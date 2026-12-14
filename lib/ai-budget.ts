@@ -9,7 +9,7 @@
  *   4. Từ 90% ngân sách: tạm dừng chấm cho tài khoản miễn phí, dành phần còn lại cho người trả phí + thi thử.
  *
  * Biến môi trường: AI_MONTHLY_BUDGET_USD (mặc định 20), ADMIN_ALERT_EMAIL (người nhận cảnh báo),
- * AI_PRICE_IN_PER_MTOK / AI_PRICE_OUT_PER_MTOK (mặc định 3 / 15 USD — giá Sonnet; số ước tính, đối chiếu
+ * AI_PRICE_IN_PER_MTOK / AI_PRICE_OUT_PER_MTOK (giá cho model không có trong MODEL_PRICES; mặc định 3 / 15 USD; số ước tính, đối chiếu
  * trang Billing của Anthropic). Bảng: sql/ai-usage.sql.
  * KHÔNG BAO GIỜ ném lỗi: mất số liệu chi phí còn hơn làm hỏng việc chấm bài.
  */
@@ -26,8 +26,16 @@ const LEVELS = [50, 75, 90];
 function monthStart(now = new Date()) { return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); }
 const monthKey = (now = new Date()) => now.toISOString().slice(0, 7);
 
-export function estimateUsd(inputTokens?: number | null, outputTokens?: number | null) {
-  return ((inputTokens || 0) * PRICE_IN() + (outputTokens || 0) * PRICE_OUT()) / 1_000_000;
+/** Giá niêm yết USD / 1 triệu token (vào, ra) theo model. Model lạ → biến môi trường AI_PRICE_* (mặc định giá Sonnet 4.6). */
+const MODEL_PRICES: Record<string, [number, number]> = {
+  'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20],
+  'claude-sonnet-4-6': [3, 15],
+};
+
+export function estimateUsd(inputTokens?: number | null, outputTokens?: number | null, model?: string | null) {
+  const [pin, pout] = (model && MODEL_PRICES[model]) || [PRICE_IN(), PRICE_OUT()];
+  return ((inputTokens || 0) * pin + (outputTokens || 0) * pout) / 1_000_000;
 }
 
 /** Lỗi do hết tiền / chạm hạn mức chi tiêu (không phải quá tải tạm thời). */
@@ -69,7 +77,7 @@ async function alertOnce(level: number, subject: string, text: string, period: s
 export async function recordAiUsage(source: string, model: string | null, usage: { input_tokens?: number | null; output_tokens?: number | null } | null | undefined) {
   if (!usage) return;
   try {
-    const usd = estimateUsd(usage.input_tokens, usage.output_tokens);
+    const usd = estimateUsd(usage.input_tokens, usage.output_tokens, model);
     await createAdminSupabase().from('ai_usage').insert({
       source, model, input_tokens: usage.input_tokens || 0, output_tokens: usage.output_tokens || 0, usd,
     });
