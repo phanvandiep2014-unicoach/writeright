@@ -771,3 +771,30 @@ revoke all on function public.users_due_for_nurture(int) from public, anon, auth
 revoke all on function public.users_due_for_renewal(int) from public, anon, authenticated;
 revoke all on function public.users_due_for_streak_reminder(int) from public, anon, authenticated;
 revoke all on function public.users_paid_unused(int) from public, anon, authenticated;
+
+-- Đợt so sánh bản chấm A1/A2 (12/2026), xem sql/ab-reviews.sql. Xoá khi xong đợt.
+create table public.ab_reviews (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewer text,
+  user_id uuid,
+  task_type smallint not null check (task_type in (1, 2)),
+  task_prompt text not null,
+  essay_text text not null,
+  a_version text not null,
+  b_version text not null,
+  a_result jsonb,
+  b_result jsonb,
+  a_band numeric(3,1),
+  b_band numeric(3,1),
+  a_ms integer,
+  b_ms integer,
+  preferred text check (preferred in ('A', 'B', 'same')),
+  fairer_band text check (fairer_band in ('A', 'B', 'same')),
+  clearer_errors text check (clearer_errors in ('A', 'B', 'same')),
+  expected_band numeric(3,1),
+  comment text
+);
+create index ab_reviews_created_idx on public.ab_reviews (created_at);
+alter table public.ab_reviews enable row level security;
