@@ -210,24 +210,26 @@ const WEEKLY_PAPERS: Record<string, { focus: string; t1: Task1Item; t2: Task2Ite
     },
   },
   MT10: {
-    focus: "UNICOACH Weekly 10 (20/12/2026): Task 1 Visitor numbers at four city attractions (thousands); Task 2 discussion.",
+    // Phan chốt 23–24/11/2026 (nhắc lại 16/12): Weekly lấy đề từ bộ HIT (đề thi thật). Task 1 = HIT-W1-11 (IDP LVS 8/8/2026), Task 2 = HIT-W-14 (BC 188 Cầu Giấy 24/8/2026).
+    focus: "UNICOACH Weekly 10 (20/12/2026): Task 1 number of adults and children in a wildlife survey in Britain, 2001–2009 (table); Task 2 two-part question (laws limiting working hours: why introduced, positive or negative).",
     t1: {
       id: 'mt10-t1', category: 'weekly', chartType: 'table',
-      title: "Visitor numbers at four city attractions (thousands)",
-      instruction: "The table below shows the number of visitors, in thousands, to four attractions in one city in 2006, 2016 and 2026. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      title: "Number of people who participated in a wildlife survey in Britain, 2001–2009",
+      instruction: "The table below shows the number of people who participated in a wildlife survey in Britain from 2001 to 2009. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
       table: {
-        headers: ["Attraction", "2006", "2016", "2026"],
+        headers: ["Year", "Adults", "Children", "Total"],
         rows: [
-          ["National Museum", 520.0, 610.0, 700.0],
-          ["Science Centre", 300.0, 450.0, 620.0],
-          ["Art Gallery", 410.0, 390.0, 360.0],
-          ["Maritime Museum", 150.0, 160.0, 155.0],
+          ["2001", "36,000", "12,000", "48,000"],
+          ["2003", "212,000", "36,000", "248,000"],
+          ["2005", "332,000", "32,000", "364,000"],
+          ["2007", "331,000", "31,000", "362,000"],
+          ["2009", "270,000", "270,000", "540,000"],
         ],
       },
     },
     t2: {
-      id: 'mt10-t2', category: 'weekly', type: "discussion",
-      prompt: "Some people believe that museums and galleries should be free for everyone to enter. Others think that visitors should pay an entrance fee. Discuss both views and give your own opinion. Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+      id: 'mt10-t2', category: 'weekly', type: "two-part",
+      prompt: "Some countries have introduced laws to limit working hours for employees. Why are these laws introduced? Do you think they are a positive or negative development? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
     },
   },
   MT11: {
