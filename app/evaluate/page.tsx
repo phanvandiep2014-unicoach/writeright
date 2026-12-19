@@ -241,6 +241,7 @@ useEffect(() => { try { if (localStorage.getItem('wr_bg_mode') === '0') setBgMod
 const toggleBg = (v: boolean) => { setBgMode(v); setQueuedNote(''); try { localStorage.setItem('wr_bg_mode', v ? '1' : '0'); } catch {} };
 const [result, setResult] = useState<EvalResult | null>(null);
 const [error, setError] = useState('');
+const [offerPacks, setOfferPacks] = useState(false);   // hết lượt: mời mua gói lượt (19/12/2026)
 // Số từ tại lần bấm chấm đã cảnh báo "thiếu từ". Bấm lại khi số từ không đổi = vẫn chấm.
 // (05/10/2026: một nửa bài Task 2 của khách bỏ đi dưới 250 từ, điểm tụt làm họ nản.)
 const [shortWarnAt, setShortWarnAt] = useState<number | null>(null);
@@ -359,7 +360,7 @@ if (!prompt.trim() && images.length === 0) { setError('Vui lòng nhập đề b�
 if (!essay.trim() && images.length === 0) { setError('Vui lòng nhập bài luận hoặc dán/tải ảnh bài viết'); return; }
 if (images.length === 0 && wordCount < minWords && shortWarnAt !== wordCount) { setShortWarnAt(wordCount); return; }
 setShortWarnAt(null);
-setLoading(true); setError(''); setResult(null); setNeedsLogin(false); setActiveErr(null); setShowRewrite(false);
+setLoading(true); setError(''); setOfferPacks(false); setResult(null); setNeedsLogin(false); setActiveErr(null); setShowRewrite(false);
 track('evaluate_submit', '/evaluate');
 try {
 const res = await fetch(withBase('/api/evaluate'), {
@@ -382,6 +383,7 @@ throw new Error(res.status === 413
 }
 if (!res.ok || data.error) {
 if (data.code === 'AUTH_REQUIRED') { track('auth_required', '/evaluate'); setNeedsLogin(true); return; }
+if (data.offer_packs) { setOfferPacks(true); track('upsell_view', '/evaluate'); }
 throw new Error(data.error);
 }
 // "evaluate_done" giờ được ghi phía máy chủ trong lib/grading.ts (đủ 100% bài) — không gửi từ đây nữa để khỏi đếm đôi.
@@ -397,7 +399,7 @@ if (!prompt.trim() && images.length === 0) { setError('Vui lòng nhập đề b�
 if (!essay.trim() && images.length === 0) { setError('Vui lòng nhập bài luận hoặc dán/tải ảnh bài viết'); return; }
 if (images.length === 0 && wordCount < minWords && shortWarnAt !== wordCount) { setShortWarnAt(wordCount); return; }
 setShortWarnAt(null);
-setLoading(true); setError(''); setQueuedNote(''); setNeedsLogin(false);
+setLoading(true); setError(''); setOfferPacks(false); setQueuedNote(''); setNeedsLogin(false);
 track('evaluate_enqueue', '/evaluate');
 try {
 const res = await fetch(withBase('/api/evaluate/queue'), {
@@ -415,6 +417,7 @@ try { data = JSON.parse(rawBody); }
 catch { throw new Error(res.status === 413 ? 'Ảnh đính kèm quá nặng. Hãy dùng ít ảnh hơn hoặc chụp/cắt nhỏ lại.' : 'Không xếp hàng được bài này. Vui lòng thử lại.'); }
 if (!res.ok || data.error) {
 if (data.code === 'AUTH_REQUIRED') { track('auth_required', '/evaluate'); setNeedsLogin(true); return; }
+if (data.offer_packs) { setOfferPacks(true); track('upsell_view', '/evaluate'); }
 throw new Error(data.error);
 }
 // Xếp hàng xong: xoá form để dán bài tiếp theo ngay (giữ nguyên loại Task).
@@ -1005,6 +1008,16 @@ className="block border-2 border-dashed border-navy-600 rounded-xl p-5 text-cent
 </div>
 
 {error && <div className="bg-red-900/20 border border-red-800 text-red-300 text-base px-4 py-3 rounded-xl mb-4">{error}</div>}
+{error && offerPacks && (
+<div className="border border-amber-700/60 bg-amber-900/10 text-base px-4 py-3 rounded-xl mb-4">
+<p className="mb-2 font-semibold">Chấm tiếp ngay, không cần đăng ký tháng:</p>
+<div className="flex flex-wrap gap-2">
+<a className="btn-ghost" style={{ minHeight: 44 }} href={withBase('/pricing?plan=trial_49')} onClick={() => track('checkout_click', '/evaluate')}>Thử sức 49.000đ · 3 lượt</a>
+<a className="btn-ghost" style={{ minHeight: 44 }} href={withBase('/pricing?plan=writing_10')} onClick={() => track('checkout_click', '/evaluate')}>Writing 10 lượt · 99.000đ</a>
+<a className="btn-ghost" style={{ minHeight: 44 }} href={withBase('/pricing')}>Xem gói hội viên</a>
+</div>
+</div>
+)}
 
 {showShortWarn && (
 <div className="bg-amber-900/20 border border-amber-700 text-amber-200 text-base px-4 py-3 rounded-xl mb-4">

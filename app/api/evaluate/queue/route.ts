@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
   const title = String(taskPrompt || (hasImages ? 'Đề / bài viết trong ảnh' : 'Bài viết')).replace(/\s+/g, ' ').trim().slice(0, 90);
   const { data: job, error: insErr } = await admin.from('grading_jobs').insert({
     user_id: user.id, task_type: tt, title,
-    payload: { taskType: tt, taskPrompt: taskPrompt || null, essayText: essayText || null, images: hasImages ? imgList : [], lmsRef: lmsRef || null },
+    payload: { taskType: tt, taskPrompt: taskPrompt || null, essayText: essayText || null, images: hasImages ? imgList : [], lmsRef: lmsRef || null,
+      usingPaidCredit: !!allow.usingPaidCredit },
   }).select('id').single();
   if (insErr || !job) {
     console.error('[queue] không tạo được job:', insErr?.message);
@@ -107,7 +108,7 @@ export async function PATCH(req: NextRequest) {
   if ((pending ?? 0) >= MAX_PENDING_PER_USER) return NextResponse.json({ error: 'Đang có quá nhiều bài chờ chấm.', code: 'QUEUE_FULL' }, { status: 429 });
   const allow = await evalAllowance(supabase, user.id, pending ?? 0);
   if (!allow.ok) return NextResponse.json(allow.body, { status: allow.status });
-  await admin.from('grading_jobs').update({ status: 'queued', attempts: 0, error: null, error_code: null, run_after: new Date().toISOString(), finished_at: null, created_at: new Date().toISOString() }).eq('id', id);
+  await admin.from('grading_jobs').update({ payload: { ...((job as any).payload || {}), usingPaidCredit: !!allow.usingPaidCredit }, status: 'queued', attempts: 0, error: null, error_code: null, run_after: new Date().toISOString(), finished_at: null, created_at: new Date().toISOString() }).eq('id', id);
   after(() => processJob(id));
   return NextResponse.json({ ok: true }, { status: 202 });
 }

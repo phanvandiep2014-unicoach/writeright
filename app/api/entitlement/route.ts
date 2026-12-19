@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { createAdminSupabase } from '@/lib/supabase-admin';
+import { hasLaureate } from '@/lib/membership';
 
 /**
  * GET /api/entitlement?email=<email>
@@ -60,9 +61,20 @@ export async function GET(req: NextRequest) {
   const speakPlan = data && data.speak_plan !== 'free' && (overridden || alive(data.speak_expires_at)) ? data.speak_plan : 'free';
   const tier = data && data.tier !== 'free' && (overridden || !data.tier_expires_at || alive(data.tier_expires_at)) ? data.tier : 'free';
 
+  // Quyền lợi Laureate (tính năng chấm nâng cao, ví dụ "nói lại câu" bên Precisely). Đọc riêng, bỏ qua lỗi:
+  // cột laureate_upgrade_expires_at chỉ có sau sql/goi-luot-va-laureate-hv.sql.
+  let laureate = false;
+  try {
+    const { data: lp } = await createAdminSupabase().from('profiles')
+      .select('member_plan, tier, tier_expires_at, laureate_upgrade_expires_at')
+      .ilike('email', email.replace(/[\\%_]/g, (c) => '\\' + c)).limit(1).maybeSingle();
+    laureate = hasLaureate(lp as any, now);
+  } catch { laureate = false; }
+
   return NextResponse.json(
     {
       found: !!data,
+      laureate,
       speak_plan: speakPlan,
       speak_expires_at: speakPlan === 'free' ? null : data?.speak_expires_at ?? null,
       writing_tier: tier,

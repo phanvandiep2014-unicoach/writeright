@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { createPaymentLink, encodeOrderCode } from '@/lib/payos';
+import { LAUREATE_HV, PACKS, isPack } from '@/lib/membership';
 
 /**
  * Mã gói mà client gửi lên → giá, nhãn, tier ghi vào DB, chu kỳ.
@@ -25,6 +26,8 @@ type Plan = {
   member?: 'scholar' | 'laureate';
   /** Gói cũ: ngừng bán từ 02/11/2026, khách đang dùng giữ đến hết hạn. */
   legacy?: boolean;
+  /** Gói lượt mua một lần (19/12/2026) hoặc Laureate cho học viên trung tâm: webhook xử lý theo plan_code. */
+  special?: 'pack' | 'laureate_hv';
 };
 
 /**
@@ -40,6 +43,11 @@ const PLANS: Record<string, Plan> = {
   laureate_monthly:   { amount: 299000,  label: 'UNICOACH Laureate 1T', tier: 'premium',  speak: 'laureate', cycle: 'monthly',   member: 'laureate' },
   laureate_quarterly: { amount: 749000,  label: 'UNICOACH Laureate 3T', tier: 'premium',  speak: 'laureate', cycle: 'quarterly', member: 'laureate' },
   laureate_yearly:    { amount: 2390000, label: 'UNICOACH Laureate 12T',tier: 'premium',  speak: 'laureate', cycle: 'yearly',    member: 'laureate' },
+  // 19/12/2026 (Phan chốt): giữ giá Scholar/Laureate; thêm gói lượt và Laureate cho học viên trung tâm.
+  // tier/speak = null: KHÔNG đi qua nhánh nâng tier/phút nói chung của webhook; webhook xử lý riêng theo plan_code.
+  trial_49:           { amount: 49000,   label: 'UNICOACH Thu suc 14N',  tier: null,       speak: null,       cycle: 'monthly',   special: 'pack' },
+  writing_10:         { amount: 99000,   label: 'WriteRight 10 luot',    tier: null,       speak: null,       cycle: 'monthly',   special: 'pack' },
+  [LAUREATE_HV]:      { amount: 99000,   label: 'Laureate hoc vien 1T',  tier: null,       speak: null,       cycle: 'monthly',   special: 'laureate_hv' },
   // ── Gói cũ (legacy): giữ định nghĩa để đọc đơn cũ, KHÔNG nhận đơn mới.
 };
 const LEGACY_PLANS: Record<string, Plan> = {
@@ -86,6 +94,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Gói không hợp lệ.' }, { status: 400 });
   }
 
+  // ── 2a. Điều kiện riêng của gói lượt và Laureate học viên (19/12/2026).
+  if (plan.special) {
+    const adminCheck = createAdminSupabase();
+    if (plan.special === 'laureate_hv') {
+      const { data: prof } = await adminCheck.from('profiles').select('enrolled_override').eq('id', user.id).maybeSingle();
+      if (!(prof as any)?.enrolled_override) {
+        return NextResponse.json({ error: 'Gói này chỉ dành cho học viên đang học tại UNICOACH. Hãy vào WriteRight từ LMS của trung tâm để hệ thống nhận ra bạn.', code: 'ONLY_ACTIVE_STUDENT' }, { status: 403 });
+      }
+    }
+    if (isPack(planId) && PACKS[planId].oncePerUser) {
+      const { count } = await adminCheck.from('orders').select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id).eq('plan_code', planId).eq('status', 'paid');
+      if ((count ?? 0) > 0) {
+        return NextResponse.json({ error: 'Mỗi tài khoản chỉ mua gói Thử sức một lần. Bạn có thể chọn Writing 10 lượt hoặc Scholar.', code: 'TRIAL_USED' }, { status: 409 });
+      }
+    }
+  }
+
   // ── 2b. Chống tạo đơn trùng. Quan sát 03/09/2026: 10 đơn 90.000đ trong 75 giây của MỘT khách
   //    (bấm đúp / bấm Back từ PayOS về /pricing?plan=… làm trang tự mở thanh toán lần nữa).
   //    Còn đơn đang chờ cùng người + cùng số tiền + cùng gói, tạo trong 10 phút gần nhất và đã có
@@ -99,7 +125,8 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user.id)
       .eq('status', 'pending')
       .eq('amount', plan.amount)
-      .eq('tier', plan.tier)
+      // gói lượt / Laureate học viên có tier = NULL: nhận ra đơn trùng bằng plan_code
+      .eq(plan.special ? 'plan_code' : 'tier', plan.special ? planId : (plan.tier as any))
       .not('payos_payment_link_id', 'is', null)
       .gte('created_at', since)
       .order('created_at', { ascending: false })
@@ -131,6 +158,16 @@ export async function POST(req: NextRequest) {
     amount: plan.amount,
     status: 'pending',
   };
+
+  // Gói lượt / Laureate học viên: webhook nhận ra bằng plan_code, nên thiếu cột là TỪ CHỐI bán.
+  if (plan.special) {
+    const { error: spErr } = await admin.from('orders').insert({ ...baseRow, billing_cycle: plan.cycle, plan_code: planId });
+    if (spErr) {
+      console.error('checkout: khong tao duoc don goi luot / laureate hoc vien:', spErr.message);
+      return NextResponse.json({ error: 'Gói này tạm thời chưa mở. Vui lòng thử lại sau ít phút hoặc nhắn cho chúng tôi.' }, { status: 503 });
+    }
+    return await payLink();
+  }
 
   // Đơn có phần nói (Precisely / Duo) cần cột orders.speak_plan + plan_code từ
   // sql/precisely-duo.sql. Thiếu cột thì TỪ CHỐI bán: webhook sẽ không biết cấp

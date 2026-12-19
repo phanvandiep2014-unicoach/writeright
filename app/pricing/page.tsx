@@ -64,7 +64,7 @@ export default function PricingPage() {
     if (autoStarted.current) return;
     const plan = new URLSearchParams(window.location.search).get('plan');
     // Chỉ tự mở thanh toán cho gói đang bán; link cũ (?plan=duo, standard…) thì chỉ hiện bảng giá.
-    if (plan && /^(scholar|laureate)_(monthly|quarterly|yearly)$/.test(plan)) {
+    if (plan && (/^(scholar|laureate)_(monthly|quarterly|yearly)$/.test(plan) || /^(trial_49|writing_10|laureate_hv)$/.test(plan))) {   // + gói lượt, Laureate học viên (19/12)
       autoStarted.current = true;
       void handleChoose(plan);
     }
