@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { verifyWebhookSignature } from '@/lib/payos';
 import { paymentPatch } from '@/lib/activation';
-import { CYCLE_DAYS, grantLmsPass, isMemberPlan } from '@/lib/membership';
+import { CYCLE_DAYS, grantLmsPass, isMemberPlan, PACKS, LAUREATE_HV, LAUREATE_HV_DAYS, addCredits, isPack } from '@/lib/membership';
 
 /**
  * PayOS webhook receiver.
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   //    cột chưa tồn tại thì Supabase trả lỗi, ta select lại bộ cột cũ.
   let { data: order, error: findErr } = await admin
     .from('orders')
-    .select('id, user_id, tier, status, billing_cycle, speak_plan, member_plan, order_code')
+    .select('id, user_id, tier, status, billing_cycle, speak_plan, member_plan, order_code, plan_code')
     .eq('order_code', data.orderCode)
     .single();
 
@@ -110,6 +110,42 @@ export async function POST(req: NextRequest) {
   //    không tính lại từ hôm nay — trả tiền sớm không được phạt.
   const now = new Date();
   const days = CYCLE_DAYS[(order as any).billing_cycle as string] ?? 30;
+
+  // ── 4. Gói lượt (Thử sức 49k / Writing 10 lượt 99k) và Laureate cho học viên trung tâm (19/12/2026).
+  //    Không đụng tier/speak_plan gói tháng. Cấp hỏng thì trả đơn về 'pending' + 500 để PayOS gửi lại.
+  const planCode = (order as any).plan_code as string | null | undefined;
+  const isHv = planCode === LAUREATE_HV;
+  if (isPack(planCode) || isHv) {
+    const fail = async (what: string, msg: string) => {
+      console.error(`PayOS webhook: KHONG cap duoc ${what}:`, msg);
+      await admin.from('orders').update({ status: 'pending', paid_at: null }).eq('id', order.id);
+      return NextResponse.json({ error: 'Failed to grant ' + what }, { status: 500 });
+    };
+    const { data: pr, error: prErr } = await admin.from('profiles')
+      .select('paid_credits, paid_credits_expires_at, speak_plan, speak_expires_at, laureate_upgrade_expires_at')
+      .eq('id', order.user_id).maybeSingle();
+    if (prErr) return fail('goi luot (chay sql/goi-luot-va-laureate-hv.sql chua?)', prErr.message);
+    const p: any = pr || {};
+    let upd: Record<string, any> = { updated_at: now.toISOString() };
+    if (isPack(planCode)) {
+      const pk = PACKS[planCode];
+      upd = { ...upd, ...addCredits(p, pk.credits, pk.days, now.getTime()) };
+      // Phút nói của gói Thử sức: chỉ cấp khi đang không có gói nói nào còn hạn (không hạ gói đang dùng).
+      const spLive = p.speak_plan && p.speak_plan !== 'free' && (!p.speak_expires_at || new Date(p.speak_expires_at) > now);
+      if (pk.speakDays && !spLive) {
+        upd.speak_plan = 'trial';
+        upd.speak_expires_at = new Date(now.getTime() + pk.speakDays * 86400000).toISOString();
+      }
+    } else {
+      const cur = p.laureate_upgrade_expires_at ? new Date(p.laureate_upgrade_expires_at) : null;
+      const base = cur && cur > now ? cur : now;
+      upd.laureate_upgrade_expires_at = new Date(base.getTime() + LAUREATE_HV_DAYS * 86400000).toISOString();
+    }
+    const { error: gErr } = await admin.from('profiles').update(upd).eq('id', order.user_id);
+    if (gErr) return fail(String(planCode), gErr.message);
+    console.log(`payos-webhook: ${order.user_id} -> ${planCode}`, JSON.stringify(upd));
+    return NextResponse.json({ success: true });
+  }
 
   // ── 4a. Phần NÓI (Precisely / Duo) — trục quyền riêng, hạn riêng.
   //    Chạy TRƯỚC phần viết vì đơn chỉ mua Precisely có tier = NULL và

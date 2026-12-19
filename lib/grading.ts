@@ -3,7 +3,7 @@ import { pushResultToLms } from '@/lib/unicoach';
 import { sendLmsEvents } from '@/lib/lms-events';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { activationPatch } from '@/lib/activation';
-import { MEMBER_LABEL, MEMBER_WRITING_PER_30D, isMemberPlan } from '@/lib/membership';
+import { MEMBER_LABEL, MEMBER_WRITING_PER_30D, isMemberPlan, paidCreditsLeft } from '@/lib/membership';
 import { alertAuthError, alertBudgetExhausted, budgetTight, isBudgetError, recordAiUsage } from '@/lib/ai-budget';
 // Prompt A1 (dẫn chứng → đối chiếu descriptor → band từng tiêu chí → band tổng) dùng chung với
 // /api/external/mock-grade. Bài chấm bằng prompt này có feedback.prompt_version='a1'.
@@ -70,9 +70,28 @@ export function normaliseImages(images: any, imageBase64?: any, imageType?: any)
  * Còn được chấm không? `pendingJobs` = số bài đang xếp hàng/đang chấm nền của người này — tính vào
  * hạn mức để người dùng miễn phí không xếp 5 bài cùng lúc rồi lách hạn mức 1 bài/tuần.
  */
+type Allowance = { ok: true; usingFreeCredit: boolean; usingPaidCredit?: boolean } | { ok: false; status: number; body: any };
+
+/**
+ * Hết lượt theo gói (miễn phí tuần, hội viên 30 ngày, hoặc free tạm dừng vì ngân sách) thì dùng
+ * lượt đã MUA (gói Thử sức 49k / Writing 10 lượt 99k, 19/12/2026). Lượt mua chỉ bị trừ khi
+ * thật sự hết lượt gói, và trừ SAU khi chấm xong (runGrading) để lỗi API không ăn lượt.
+ */
 export async function evalAllowance(
   supabase: SupabaseClient, userId: string, pendingJobs = 0, handwritten = false,
-): Promise<{ ok: true; usingFreeCredit: boolean } | { ok: false; status: number; body: any }> {
+): Promise<Allowance> {
+  const base = await baseAllowance(supabase, userId, pendingJobs, handwritten);
+  if (base.ok) return base;
+  if (!['QUOTA_EXCEEDED', 'MEMBER_QUOTA_EXCEEDED', 'FREE_PAUSED_BUDGET'].includes(base.body?.code)) return base;
+  // Cột chưa có (chưa chạy sql/goi-luot-va-laureate-hv.sql) → select lỗi → coi như 0 lượt.
+  const { data: pc } = await supabase.from('profiles').select('paid_credits, paid_credits_expires_at').eq('id', userId).maybeSingle();
+  if (paidCreditsLeft(pc as any) > pendingJobs) return { ok: true, usingFreeCredit: false, usingPaidCredit: true };
+  return { ...base, body: { ...base.body, offer_packs: true } };   // giao diện mời mua gói lượt
+}
+
+async function baseAllowance(
+  supabase: SupabaseClient, userId: string, pendingJobs = 0, handwritten = false,
+): Promise<Allowance> {
   const weekStart = currentWeekStart();
   const quotaOut = { ok: false as const, status: 403, body: { error: 'Hết lượt miễn phí tuần này.', code: 'QUOTA_EXCEEDED' } };
 
@@ -142,6 +161,7 @@ export async function runGrading(a: {
   user: { id: string; user_metadata?: any };
   taskType: any; taskPrompt: any; essayText: any;
   imgList: GradeImage[]; lessonId?: any; usingFreeCredit: boolean;
+  usingPaidCredit?: boolean;   // bài này dùng lượt đã mua (evalAllowance) → trừ 1 lượt sau khi lưu bài
   lmsRef?: string | null;   // mã bài bên LMS (vd HIT-W-03) — gửi kèm khi đẩy điểm để LMS biết bài nào vừa chấm
 }): Promise<GradeResult> {
   const { supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, usingFreeCredit } = a;
@@ -271,6 +291,20 @@ const { error: spendErr } = await admin.from('profiles')
 .update({ free_full_credits: 0, free_full_until: until })
 .eq('id', user.id);
 if (spendErr) console.error('[evaluate] không trừ được lượt miễn phí:', spendErr.message);
+}
+
+// Lượt đã mua (gói Thử sức / Writing 10 lượt): trừ 1 sau khi bài đã lưu. So khớp giá trị cũ để hai bài
+// chấm cùng lúc không cùng trừ từ một con số (thử lại một lần nếu bị bài kia chen trước).
+if (a.usingPaidCredit && admin && evalData?.id) {
+for (let attempt = 0; attempt < 2; attempt++) {
+const { data: pc } = await admin.from('profiles').select('paid_credits').eq('id', user.id).maybeSingle();
+const cur = Number((pc as any)?.paid_credits) || 0;
+if (cur <= 0) break;
+const { data: upd, error: pcErr } = await admin.from('profiles').update({ paid_credits: cur - 1 })
+.eq('id', user.id).eq('paid_credits', cur).select('id');
+if (pcErr) { console.error('[evaluate] không trừ được lượt đã mua:', pcErr.message); break; }
+if (upd && upd.length) break;
+}
 }
 
 // Hạn dùng gói trả phí tính từ BÀI CHẤM ĐẦU TIÊN (lib/activation.ts). Chỉ làm khi bài đã

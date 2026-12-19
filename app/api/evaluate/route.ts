@@ -38,7 +38,7 @@ const stream = new ReadableStream({
 async start(controller) {
 const ping = setInterval(() => { try { controller.enqueue(enc.encode(' ')); } catch {} }, 5000);
 try {
-const r = await runGrading({ supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, lmsRef, usingFreeCredit: allow.usingFreeCredit });
+const r = await runGrading({ supabase, user, taskType, taskPrompt, essayText, imgList, lessonId, lmsRef, usingFreeCredit: allow.usingFreeCredit, usingPaidCredit: allow.usingPaidCredit });
 // AI chạm hạn mức chi tiêu: KHÔNG làm mất bài — đưa vào hàng chờ, tự chấm lại sau 30 phút (lib/ai-budget.ts).
 if (r.body?.code === 'AI_BUDGET') {
   try {
