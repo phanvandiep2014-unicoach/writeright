@@ -3,7 +3,7 @@ import { createServerSupabase } from '@/lib/supabase-server';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 
 // Chi nhan cac su kien nay; moi gia tri khac bi bo (khong ghi, khong bao loi).
-const EVENTS = new Set(['page_view', 'evaluate_submit', 'auth_required', 'evaluate_done']);
+const EVENTS = new Set(['page_view', 'evaluate_submit', 'auth_required', 'evaluate_done', 'upsell_view', 'checkout_click']);   // 19/12: đo mời mua → bấm mua
 const PATHS = new Set(['/', '/evaluate', '/login', '/pricing', '/mock']);
 
 const cut = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);

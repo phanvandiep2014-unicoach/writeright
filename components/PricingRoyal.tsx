@@ -221,6 +221,13 @@ function TierCard({ t, onChoose }: { t: Tier; onChoose: (id: string) => void }) 
   );
 }
 
+const PACK_CARDS = [
+  { id: 'trial_49', name: 'Thử sức 14 ngày', price: '49.000đ', cta: 'Mua gói Thử sức',
+    body: '3 lượt chấm Writing đủ 4 tiêu chí + 15 phút chấm Speaking, dùng trong 14 ngày. Mỗi tài khoản mua một lần.' },
+  { id: 'writing_10', name: 'Writing 10 lượt', price: '99.000đ', cta: 'Mua 10 lượt',
+    body: '10 lượt chấm Writing đủ 4 tiêu chí, dùng trong 90 ngày. Không đăng ký tháng, mua thêm khi cần.' },
+];
+
 export function PricingRoyal({ onChoose }: { onChoose: (tierId: string) => void }) {
   const grid: React.CSSProperties = {
     display: 'grid', gap: 20, alignItems: 'stretch',
@@ -242,6 +249,22 @@ export function PricingRoyal({ onChoose }: { onChoose: (tierId: string) => void 
         <div style={grid}>
           {tiers.map((t) => (
             <TierCard key={t.id} t={t} onChoose={onChoose} />
+          ))}
+        </div>
+
+        {/* ── Gói lượt mua một lần (19/12/2026): không thuê bao. Mã gói khớp PLANS + lib/membership.ts PACKS. ── */}
+        <h3 className="heading-vi" style={{ fontSize: '1.3rem', margin: '44px 0 6px' }}>Chưa muốn đăng ký tháng?</h3>
+        <p style={{ fontFamily: 'var(--font-body)', color: 'var(--sepia-ink)', margin: '0 auto 18px', maxWidth: 560 }}>
+          Mua lượt dùng một lần. Lượt mua chỉ được dùng khi bạn đã hết lượt miễn phí hoặc lượt của gói.
+        </p>
+        <div style={{ ...grid, maxWidth: 720, margin: '0 auto' }}>
+          {PACK_CARDS.map((p) => (
+            <div key={p.id} style={{ border: 'var(--hairline)', borderRadius: 16, padding: '20px 22px', background: 'var(--surface)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <strong style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: '1.15rem' }}>{p.name}</strong>
+              <span style={{ fontSize: '1.6rem', fontWeight: 600 }}>{p.price}</span>
+              <span style={{ fontFamily: 'var(--font-body)', fontSize: '.95rem', lineHeight: 1.55, flex: 1 }}>{p.body}</span>
+              <button type="button" className="btn-ghost" style={{ width: "100%", minHeight: 44 }} onClick={() => onChoose(p.id)}>{p.cta}</button>
+            </div>
           ))}
         </div>
 
