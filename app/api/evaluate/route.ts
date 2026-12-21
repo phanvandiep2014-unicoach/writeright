@@ -52,7 +52,7 @@ if (r.body?.code === 'AI_BUDGET') {
     r.body = { ...r.body, queued: true };
   } catch (e: any) { console.error('[evaluate] khong xep hang duoc bai khi het han muc AI:', e?.message); }
 }
-controller.enqueue(enc.encode(JSON.stringify(r.body)));
+controller.enqueue(enc.encode(JSON.stringify(r.status === 200 && r.evaluationId ? { ...r.body, evaluation_id: r.evaluationId } : r.body)));   // evaluation_id: cho "sửa và chấm lại một đoạn"
 } catch (e: any) {
 controller.enqueue(enc.encode(JSON.stringify({ error: 'Server error: ' + (e?.message || e) })));
 } finally {
