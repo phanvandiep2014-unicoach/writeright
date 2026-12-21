@@ -10,6 +10,7 @@ import {
 import { CRITERION_LABEL, KIND_META } from '@/lib/skill-exercises';
 import { currentBand, planFor, type Pace } from '@/lib/goal';
 import { withBase } from '@/lib/base-path';
+import RecurringErrors from '@/components/RecurringErrors';
 
 const PACE_TEXT: Record<Pace, { text: string; cls: string }> = {
   reached: { text: 'You are at your target band — keep it steady with regular practice.', cls: 'text-emerald-300' },
@@ -240,6 +241,9 @@ export default function ProgressClient() {
                     )}
                   </Card>
                 </div>
+
+                {/* Laureate: hồ sơ lỗi lặp lại (21/12/2026) */}
+                <RecurringErrors rows={data.recent} />
               </>
             )}
 
