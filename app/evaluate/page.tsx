@@ -16,6 +16,7 @@ import { TASK_MIN_WORDS, taskKey } from '@/lib/practice-timer';
 import BandDisclaimer from '@/components/BandDisclaimer';
 import { track } from '@/lib/track-client';
 import { withBase } from '@/lib/base-path';
+import ParagraphRedo from '@/components/ParagraphRedo';
 
 type Bi = string | { en: string; vi: string };
 const tEn = (f: Bi | undefined): string => !f ? '' : typeof f === 'string' ? f : (f.en || '');
@@ -50,6 +51,7 @@ grammatical_range: CriterionResult;
 coherence_cohesion: CriterionResult;
 key_strengths: Bi[];
 priority_fixes: Bi[];
+evaluation_id?: string;   // có khi chấm xong và đã lưu bài (sửa và chấm lại một đoạn)
 error_corrections: ErrCorr[];
 model_introduction: string;
 model_rewrite?: string;
@@ -804,6 +806,9 @@ return (
 <p className="text-base text-navy-100 leading-relaxed italic pl-3">{result.model_introduction}</p>
 </div>
 )}
+
+{/* ── Laureate: sửa và chấm lại từng đoạn (21/12/2026) ── */}
+{result.evaluation_id && essay.trim() && <ParagraphRedo evaluationId={result.evaluation_id} essay={essay} />}
 
 {/* ── Model Rewrite (full essay) ── */}
 {result.model_rewrite && (

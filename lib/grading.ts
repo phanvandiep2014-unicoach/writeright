@@ -139,7 +139,10 @@ async function baseAllowance(
         const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
         const { count } = await supabase.from('evaluations').select('*', { count: 'exact', head: true })
           .eq('user_id', userId).gte('created_at', since);
-        if ((count ?? 0) + pendingJobs >= limit) {
+        // Laureate: mỗi lần "chấm lại một đoạn" cũng là 1 lượt (Phan chốt 19/12). Bảng chưa có thì bỏ qua.
+        const { count: regr, error: regrErr } = await supabase.from('paragraph_regrades').select('id', { count: 'exact', head: true })
+          .eq('user_id', userId).gte('created_at', since);
+        if ((count ?? 0) + (regrErr ? 0 : (regr ?? 0)) + pendingJobs >= limit) {
           return { ok: false, status: 403, body: {
             error: `Bạn đã dùng hết ${limit} lượt chấm của gói ${MEMBER_LABEL[mp]} trong 30 ngày qua. Lượt sẽ mở lại dần theo ngày chấm bài cũ.`,
             code: 'MEMBER_QUOTA_EXCEEDED', limit,
