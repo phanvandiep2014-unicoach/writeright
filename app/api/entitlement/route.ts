@@ -75,6 +75,8 @@ export async function GET(req: NextRequest) {
     {
       found: !!data,
       laureate,
+      // Học viên đang học ở trung tâm: Precisely dẫn họ tới gói Laureate học viên 99k (laureate_hv) thay vì 299k.
+      enrolled: overridden,
       speak_plan: speakPlan,
       speak_expires_at: speakPlan === 'free' ? null : data?.speak_expires_at ?? null,
       writing_tier: tier,
