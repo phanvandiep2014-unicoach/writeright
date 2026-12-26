@@ -3,7 +3,7 @@ import { createServerSupabase } from '@/lib/supabase-server';
 
 // Routes that require an authenticated session.
 // /profile added: users must be logged in to see their history.
-const PROTECTED_PATHS = ['/dashboard', '/profile'];
+const PROTECTED_PATHS = ['/dashboard', '/profile', '/phieu-nghien-cuu'];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -36,5 +36,6 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/profile/:path*',
+    '/phieu-nghien-cuu',
   ],
 };

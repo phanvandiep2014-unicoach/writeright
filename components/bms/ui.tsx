@@ -57,6 +57,7 @@ const NAV = [
   { href: '/admin/notes', label: 'Biên bản', icon: '📝', roles: ['admin', 'teacher', 'assistant'] },
   { href: '/admin/mock-papers', label: 'Đề thi chung', icon: '✍️', roles: ['admin', 'teacher'] },
   { href: '/admin/retention', label: 'Giữ chân khách', icon: '🔔', roles: ['admin'] },
+  { href: '/admin/phieu-nghien-cuu', label: 'Phiếu nghiên cứu', icon: '📋', roles: ['admin'] },
 ];
 
 // ---------- Shell + role guard ----------
