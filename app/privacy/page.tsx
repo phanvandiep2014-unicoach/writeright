@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           Chính sách bảo mật
         </h1>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: '#9c8657', marginBottom: 40 }}>
-          Cập nhật lần cuối: 08/10/2026
+          Cập nhật lần cuối: 26/12/2026
         </p>
 
         <div style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: '#cdbb8e', lineHeight: 1.8, display: 'flex', flexDirection: 'column', gap: 32 }}>
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
             <p style={{ marginBottom: 10 }}>Khi bạn sử dụng WriteRight, chúng tôi thu thập các thông tin sau:</p>
             <ul style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <li><strong style={{ color: 'var(--ivory)' }}>Thông tin tài khoản:</strong> Tên, địa chỉ email và ảnh đại diện từ tài khoản Google của bạn khi bạn đăng nhập bằng Google OAuth.</li>
-              <li><strong style={{ color: 'var(--ivory)' }}>Nội dung bài luận:</strong> Bài viết IELTS và ảnh bài viết tay bạn nộp để chấm điểm. Nội dung này được gửi đến Claude AI (Anthropic) để xử lý và không được lưu lại sau khi trả kết quả.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>Nội dung bài luận:</strong> Bài viết IELTS và ảnh bài viết tay bạn nộp để chấm điểm. Nội dung này được gửi đến Claude AI (Anthropic) để xử lý. Nội dung bài viết được lưu cùng kết quả chấm trong tài khoản của bạn để bạn xem lại.</li>
               <li><strong style={{ color: 'var(--ivory)' }}>Kết quả chấm bài:</strong> Điểm band, nhận xét và lịch sử chấm bài được lưu trong cơ sở dữ liệu Supabase để hiển thị trong Dashboard của bạn.</li>
               <li><strong style={{ color: 'var(--ivory)' }}>Dữ liệu sử dụng:</strong> Số lượt chấm bài trong tuần để kiểm soát giới hạn gói Miễn phí.</li>
             </ul>
@@ -48,6 +48,7 @@ export default function PrivacyPage() {
               <li>Hiển thị lịch sử chấm bài và tiến bộ trong Dashboard cá nhân.</li>
               <li>Xác minh tư cách thành viên và quản lý giới hạn lượt chấm theo gói.</li>
               <li>Xử lý thanh toán và kích hoạt gói Scholar / Laureate.</li>
+              <li>Nghiên cứu khoa học: chỉ dùng bài viết đã ẩn danh của người đã gửi <Link href="/phieu-nghien-cuu" style={{ color: 'var(--imperial-gold)' }}>phiếu đồng ý nghiên cứu</Link>.</li>
             </ul>
             <p style={{ marginTop: 12 }}>Chúng tôi <strong style={{ color: 'var(--ivory)' }}>không</strong> bán thông tin của bạn cho bên thứ ba. Chúng tôi <strong style={{ color: 'var(--ivory)' }}>không</strong> sử dụng bài luận của bạn để huấn luyện AI.</p>
           </section>
@@ -72,7 +73,8 @@ export default function PrivacyPage() {
             <ul style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <li>Yêu cầu xóa tài khoản và toàn bộ dữ liệu liên quan.</li>
               <li>Xuất lịch sử chấm bài của bạn (tính năng đang phát triển).</li>
-              <li>Rút lại sự đồng ý bằng cách xóa tài khoản.</li>
+              <li>Rút lại sự đồng ý tham gia nghiên cứu bất cứ lúc nào tại <Link href="/phieu-nghien-cuu" style={{ color: 'var(--imperial-gold)' }}>phiếu đồng ý nghiên cứu</Link>.</li>
+              <li>Rút lại các đồng ý khác bằng cách xóa tài khoản.</li>
             </ul>
             <p style={{ marginTop: 12 }}>Để thực hiện các quyền trên, liên hệ: <a href="mailto:cs@unicoach.vn" style={{ color: 'var(--imperial-gold)', textDecoration: 'none' }}>cs@unicoach.vn</a></p>
           </section>

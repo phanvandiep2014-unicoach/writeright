@@ -8,6 +8,7 @@ import { EvalCard } from '@/components/EvalCard';
 import { GoalRitual } from '@/components/GoalRitual';
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { MentorNote } from '@/components/MentorNote';
+import { ResearchInvite } from '@/components/ResearchInvite';
 import { GradingQueue } from '@/components/GradingQueue';
 import { withBase } from '@/lib/base-path';
 
@@ -242,6 +243,9 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Lời mời đọc phiếu đồng ý nghiên cứu */}
+        <ResearchInvite />
 
         {/* Lộ trình cá nhân + Khai bút */}
         <GoalRitual />
