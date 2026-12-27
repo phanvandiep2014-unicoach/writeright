@@ -253,24 +253,75 @@ const WEEKLY_PAPERS: Record<string, { focus: string; t1: Task1Item; t2: Task2Ite
     },
   },
   MT12: {
-    focus: "UNICOACH Weekly 12 (03/01/2027): Task 1 Household energy use by source in one country (% of total); Task 2 opinion.",
+    // Phan chốt 27/12/2026: Weekly 12–20 lấy từ bộ IELTS real / HIT (thay đề tự soạn MT12 cũ).
+    // Task 1 = HIT-W1-04 (IDP NEU 20/9/2026), số liệu đọc từ biểu đồ gốc (làm tròn 0,5%); Task 2 = HIT-W-06.
+    focus: "UNICOACH Weekly 12 (03/01/2027): Task 1 percentage of people visiting a museum at least once a year by age group, 1980–2010 (line); Task 2 advantages/disadvantages (oil and gas in untouched natural areas).",
     t1: {
-      id: 'mt12-t1', category: 'weekly', chartType: 'table',
-      title: "Household energy use by source in one country (% of total)",
-      instruction: "The table below shows the percentage of household energy that came from four sources in one country in 1995, 2010 and 2025. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
-      table: {
-        headers: ["Source", "1995", "2010", "2025"],
-        rows: [
-          ["Gas", 48.0, 52.0, 38.0],
-          ["Electricity", 30.0, 33.0, 40.0],
-          ["Oil", 15.0, 9.0, 4.0],
-          ["Solar and other renewables", 1.0, 3.0, 14.0],
-        ],
-      },
+      id: 'mt12-t1', category: 'weekly', chartType: 'line',
+      title: "Percentage of people visiting a museum at least once a year, by age group, 1980–2010",
+      instruction: "The graph below shows the percentage of people visiting a museum at least once a year between 1980 and 2010. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      unit: '%',
+      categories: ['1980', '1985', '1990', '1995', '2000', '2005', '2010'],
+      series: [
+        { name: '15–24', values: [20, 23, 25.5, 24.5, 24.5, 24.5, 22] },
+        { name: '25–34', values: [35.5, 33, 28, 36, 36, 35, 34] },
+        { name: '35–49', values: [37, 33.5, 28, 39, 39, 39, 37] },
+        { name: '50+', values: [47, 48, 49, 45, 44, 43, 41.5] },
+      ],
+      notes: ['Values are read from the original graph and are approximate (to the nearest 0.5%).'],
     },
     t2: {
-      id: 'mt12-t2', category: 'weekly', type: "opinion",
-      prompt: "Some people believe that governments should spend more money on developing renewable energy, while others think that the money should be used to help people cope with the effects of climate change. Discuss both views and give your own opinion. Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+      id: 'mt12-t2', category: 'weekly', type: 'adv-disadv',
+      prompt: "The increased world demand for oil and gas has made it necessary for locating these sources in remote and untouched natural areas. Do you think the advantages outweigh the disadvantages of damaging these natural areas? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT13: {
+    // Task 1 = HIT-W1-Q1-01 (Forecast Q1/2027, Phan đồng ý dùng 27/12 vì HIT không có process); Task 2 = HIT-W-03 (BC Huỳnh Mẫn Đạt 8/8/2026).
+    focus: "UNICOACH Weekly 13 (10/01/2027): Task 1 process of growing and preparing pineapples and pineapple products (process); Task 2 opinion (factors outside the home and children's development).",
+    t1: {
+      id: 'mt13-t1', category: 'weekly', chartType: 'process',
+      title: "Growing and preparing pineapples and pineapple products",
+      instruction: "The diagram below shows the process of growing and preparing pineapples and pineapple products. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      steps: [
+        'Crowns planted 26 cm apart (23–30°C)',
+        'Plants grow for 7 months',
+        'Sprayed with ethylene',
+        'Fruit grows for 5 more months (about 30 cm tall, 2 kg)',
+        'Harvested pineapples washed',
+        'Route 1 — juice: top removed, peeled, core removed, put into an extractor, juice packed',
+        'Route 2 — canned: top removed, peeled, cut in half, sliced, core removed, canned',
+        'Route 3 — fresh: whole fruit waxed, packed in boxes, shipped for export',
+      ],
+      notes: [
+        'Growing takes about 12 months in total (7 months before ethylene spraying, then 5 months).',
+        'After washing, the process divides into three routes: juice, canned slices and fresh fruit for export.',
+      ],
+    },
+    t2: {
+      id: 'mt13-t2', category: 'weekly', type: 'opinion',
+      prompt: "Although families have influence on children's development, factors outside the home play a bigger part in their lives nowadays. To what extent do you agree or disagree? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT14: {
+    // Task 1 = HIT-W1-01 (BC Sông Hồng Eco Vinh 31/10/2026), số liệu đọc từ biểu đồ gốc; Task 2 = HIT-W-07.
+    focus: "UNICOACH Weekly 14 (17/01/2027): Task 1 wind-generated energy in four countries, 1985–2000 (bar); Task 2 problem-solution (unlimited use of private cars).",
+    t1: {
+      id: 'mt14-t1', category: 'weekly', chartType: 'bar',
+      title: "Wind-generated energy in four countries, 1985–2000 (megawatt-hours)",
+      instruction: "The chart below shows the amount of energy generated from wind in four countries from 1985 to 2000. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      unit: 'megawatt-hours',
+      categories: ['1985', '1990', '1995', '2000'],
+      series: [
+        { name: 'India', values: [200, 400, 800, 1200] },
+        { name: 'Denmark', values: [220, 430, 1200, 1630] },
+        { name: 'Germany', values: [400, 625, 800, 900] },
+        { name: 'USA', values: [1200, 1630, 1600, 1000] },
+      ],
+      notes: ['Values are read from the original chart and are approximate.'],
+    },
+    t2: {
+      id: 'mt14-t2', category: 'weekly', type: 'problem-solution',
+      prompt: "People often use their cars for domestic, working and personal needs. However, the unlimited number of cars causes several problems. What are these problems, and what can be done to discourage people from using their cars? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
     },
   },
 };
