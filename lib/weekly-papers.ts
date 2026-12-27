@@ -324,6 +324,87 @@ const WEEKLY_PAPERS: Record<string, { focus: string; t1: Task1Item; t2: Task2Ite
       prompt: "People often use their cars for domestic, working and personal needs. However, the unlimited number of cars causes several problems. What are these problems, and what can be done to discourage people from using their cars? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
     },
   },
+  MT15: {
+    // Task 1 = HIT-W1-Q1-08 (Forecast Q1/2027, map), vẽ lại theo hình gốc ở lưới 12×8; Task 2 = HIT-W-13.
+    focus: "UNICOACH Weekly 15 (24/01/2027): Task 1 changes to a zoo in Australia, 1960 and now (map); Task 2 two-part question (spending on bicycle use and traffic problems).",
+    t1: {
+      id: 'mt15-t1', category: 'weekly', chartType: 'map',
+      title: "A zoo in Australia: 1960 and now",
+      instruction: "The map below shows the changes that have taken place at a zoo in Australia between 1960 and now. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      mapPanels: [
+        { label: '1960', zones: [
+          { name: "Harbour", type: 'water', x: 0, y: 0, w: 12, h: 1.2 },
+          { name: "African animals", type: 'park', x: 0.5, y: 1.7, w: 3.5, h: 1 },
+          { name: "Australian animals", type: 'park', x: 0.5, y: 3, w: 3.5, h: 1 },
+          { name: "Birds", type: 'park', x: 5.6, y: 1.6, w: 1.8, h: 1 },
+          { name: "Seal Show", type: 'other', x: 8, y: 1.6, w: 2, h: 1 },
+          { name: "Chimpanzees", type: 'park', x: 5.4, y: 3, w: 3, h: 1 },
+          { name: "Gift Shop", type: 'commercial', x: 4.6, y: 5, w: 1.6, h: 1.4 },
+          { name: "Picnic Area", type: 'park', x: 9.6, y: 2.8, w: 2.2, h: 3.6 },
+        ] },
+        { label: 'Now', zones: [
+          { name: "Harbour", type: 'water', x: 0, y: 0, w: 12, h: 1.2 },
+          { name: "Ferry", type: 'other', x: 4.8, y: 0.2, w: 1.5, h: 0.8, isNew: true },
+          { name: "Entrance (north)", type: 'other', x: 6.8, y: 0.2, w: 1.6, h: 0.8, isNew: true },
+          { name: "Wild animals", type: 'park', x: 0.5, y: 1.7, w: 3.5, h: 1, isNew: true },
+          { name: "Australian animals", type: 'park', x: 0.5, y: 3, w: 3.5, h: 1 },
+          { name: "African animals", type: 'park', x: 4.6, y: 2.6, w: 2, h: 1.2 },
+          { name: "Seal Show", type: 'other', x: 6.9, y: 2.6, w: 2, h: 1 },
+          { name: "Cable car", type: 'other', x: 7.4, y: 1.3, w: 1, h: 5.6, isNew: true },
+          { name: "Gift Shop (larger)", type: 'commercial', x: 4.4, y: 5, w: 2.2, h: 2, isNew: true },
+          { name: "Picnic Area", type: 'park', x: 9.6, y: 1.8, w: 2.2, h: 4.8 },
+          { name: "Entrance (south)", type: 'other', x: 2.6, y: 6.8, w: 1.8, h: 1, isNew: true },
+        ] },
+      ],
+      notes: [
+        '1960: no entrances on the harbour side; one path ran from the south-west towards the harbour; Birds and Chimpanzees enclosures in the centre; small gift shop south of the centre; picnic area in the east.',
+        'Now: a ferry stop and a new north entrance on the harbour, plus a new south entrance; Birds and Chimpanzees removed; African animals moved to the centre (where Birds/Chimpanzees were) and Wild animals added in the west; a cable car links the north entrance with a larger gift shop; the seal show and picnic area remain (picnic area slightly larger).',
+      ],
+    },
+    t2: {
+      id: 'mt15-t2', category: 'weekly', type: 'two-part',
+      prompt: "Some countries spend a lot of money to make bicycle usage easier. Why is this? Is this the best solution to traffic problem? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT16: {
+    // Task 1 = HIT-W1-02 (pie); Task 2 = HIT-W-01.
+    focus: "UNICOACH Weekly 16 (31/01/2027): Task 1 modes of transport used by city residents, 2010 and 2020 (pie); Task 2 discussion (government spending on the arts vs health and education).",
+    t1: {
+      id: 'mt16-t1', category: 'weekly', chartType: 'pie',
+      title: "Modes of transport used by city residents, 2010 and 2020",
+      instruction: "The charts show the proportion of different modes of transportation used by city residents in 2010 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      unit: '%',
+      pies: [
+        { label: '2010', slices: [ { label: 'Car', value: 50 }, { label: 'Public transport', value: 20 }, { label: 'Walking', value: 15 }, { label: 'Bicycle', value: 10 }, { label: 'Others', value: 5 } ] },
+        { label: '2020', slices: [ { label: 'Car', value: 40 }, { label: 'Public transport', value: 30 }, { label: 'Bicycle', value: 15 }, { label: 'Walking', value: 10 }, { label: 'Others', value: 6 } ] },
+      ],
+      notes: ['The 2020 figures in the original chart add up to 101% because of rounding.'],
+    },
+    t2: {
+      id: 'mt16-t2', category: 'weekly', type: 'discussion',
+      prompt: "Governments spend a lot of money on the arts. Some people say that this is justified, while others argue that they should spend this money on health and education. Discuss both views and give your opinion. Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT17: {
+    // Task 1 = HIT-W1-10 (bar), số liệu đọc từ biểu đồ gốc; Task 2 = HIT-W-12. Đợt mùng 2 Tết (Phan chốt vẫn thi).
+    focus: "UNICOACH Weekly 17 (07/02/2027): Task 1 percentage of renewable fuel used in transport in six EU countries and the EU average, 2009 and 2010 (bar); Task 2 opinion (small gap between rich and poor and a happier society).",
+    t1: {
+      id: 'mt17-t1', category: 'weekly', chartType: 'bar',
+      title: "Percentage of fuel from renewable energy used in the transport sector, 2009 and 2010",
+      instruction: "The chart below shows the percentage of fuel from renewable energy used in the transport sector in six European Union (EU) countries in 2009 and 2010, compared to the average. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      unit: '%',
+      categories: ['Slovakia', 'Austria', 'France', 'Poland', 'Spain', 'Greece', 'EU average'],
+      series: [
+        { name: '2009', values: [9.5, 6.5, 6.1, 5, 3.5, 1.2, 4.2] },
+        { name: '2010', values: [7.8, 5.2, 6.1, 6, 4.8, 2, 4.8] },
+      ],
+      notes: ['Values are read from the original chart and are approximate.'],
+    },
+    t2: {
+      id: 'mt17-t2', category: 'weekly', type: 'opinion',
+      prompt: "Some people believe that the best way to produce a happier society is to ensure that there are only small differences between the richest and the poorest members. To what extent do you agree or disagree? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
 };
 
 /** Tra đề theo mã: đề tuần (MTnn) trước, rồi đến kho P01–P18. Trả về null nếu không có. */
