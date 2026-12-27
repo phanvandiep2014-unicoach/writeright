@@ -405,6 +405,70 @@ const WEEKLY_PAPERS: Record<string, { focus: string; t1: Task1Item; t2: Task2Ite
       prompt: "Some people believe that the best way to produce a happier society is to ensure that there are only small differences between the richest and the poorest members. To what extent do you agree or disagree? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
     },
   },
+  MT18: {
+    // Task 1 = HIT-W1-Q1-11 (Forecast Q1/2027, process); Task 2 = HIT-W-11.
+    focus: "UNICOACH Weekly 18 (14/02/2027): Task 1 the process of making soft cheese (process); Task 2 problem–solution (overexploitation of natural resources).",
+    t1: {
+      id: 'mt18-t1', category: 'weekly', chartType: 'process',
+      title: "The process of making soft cheese",
+      instruction: "The diagram below shows the process of making soft cheese. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      steps: [
+        'Mixing: water and milk are mixed',
+        'Cooling: 5°C for 2 hours (mixed)',
+        'Fermentation: salt added; 35°C for 6 hours (heated)',
+        'Evaporation: 100°C for 8 hours; steam released',
+        'Cooling: 5°C for 6 hours',
+        'Filtering: soft cheese collected at the top; waste water filtered out at the bottom',
+      ],
+      notes: [
+        'The mixture changes from a liquid to a thick liquid during the process.',
+        'Two stages are mixed (mixing and the first cooling) and two are heated (fermentation and evaporation).',
+      ],
+    },
+    t2: {
+      id: 'mt18-t2', category: 'weekly', type: 'problem-solution',
+      prompt: "The overexploitation of natural resources, such as fossil fuels, fresh water, and forests, has become a critical global issue. What are the dangers associated with this trend, and what measures can be taken by governments and individuals to solve this problem? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT19: {
+    // Task 1 = HIT-W1-05 (table). Ảnh gốc ghi cột "In 2024" nhưng đề ghi 1994 và 2004 (số liệu khớp 2004, ví dụ Ba Lan 19%) → dùng 2004.
+    // Task 2 = HIT-W-Q1-11 (Forecast Q1/2027, two-part).
+    focus: "UNICOACH Weekly 19 (21/02/2027): Task 1 unemployment rates in nine countries, 1994 and 2004 (table); Task 2 two-part question (parents putting pressure on children).",
+    t1: {
+      id: 'mt19-t1', category: 'weekly', chartType: 'table',
+      title: "Percentage of the labour force unemployed in nine countries, 1994 and 2004",
+      instruction: "The table below shows the percentage of the labour force unemployed across nine countries in 1994 and 2004. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      table: {
+        headers: ['Country', '1994', '2004'],
+        rows: [["Ireland", "14.8%", "4.4%"], ["Poland", "12.4%", "19%"], ["Italy", "11.8%", "8.4%"], ["Canada", "10.6%", "7.7%"], ["The UK", "9.5%", "4.7%"], ["Germany", "7%", "9.4%"], ["The USA", "7.2%", "5.4%"], ["Australia", "5%", "5.4%"], ["Japan", "2.7%", "4.7%"]],
+      },
+    },
+    t2: {
+      id: 'mt19-t2', category: 'weekly', type: 'two-part',
+      prompt: "Nowadays, some parents put a lot of pressure on their children. What is the reason for this? Is this a positive or negative development for the children? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
+  MT20: {
+    // Task 1 = HIT-W1-16 (line), số liệu đọc từ biểu đồ gốc; Task 2 = HIT-W-04.
+    focus: "UNICOACH Weekly 20 (28/02/2027): Task 1 population of a country by age group, 1960 with a forecast to 2040 (line); Task 2 opinion (children watching television to learn).",
+    t1: {
+      id: 'mt20-t1', category: 'weekly', chartType: 'line',
+      title: "Population by age group (% of total), 1960–2040",
+      instruction: "The graph below shows the population of a particular country by age groups starting in 1960 and including a forecast to 2040. Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.",
+      unit: '%',
+      categories: ['1960', '1970', '1980', '1990', '2000', '2010', '2020', '2030', '2040'],
+      series: [
+        { name: 'Age 0–14', values: [30, 25, 25, 20, 15, 13, 12, 11, 10] },
+        { name: 'Age 15–64', values: [55, 60, 57, 60, 57, 55, 50, 47, 45] },
+        { name: 'Age 65+', values: [15, 15, 18, 21, 25, 30, 35, 40, 45] },
+      ],
+      notes: ['Values are read from the original graph and are approximate. Figures after the present are forecasts.'],
+    },
+    t2: {
+      id: 'mt20-t2', category: 'weekly', type: 'opinion',
+      prompt: "Children can learn effectively by watching television. Therefore they should be encouraged to watch television regularly at school and at home. To what extent do you agree or disagree? Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.",
+    },
+  },
 };
 
 /** Tra đề theo mã: đề tuần (MTnn) trước, rồi đến kho P01–P18. Trả về null nếu không có. */
