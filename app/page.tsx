@@ -195,7 +195,7 @@ export default function Home() {
           <span style={{ fontFamily: 'var(--font-wordmark)', fontWeight: 900, fontSize: 16, color: 'var(--champagne)' }}>UNICOACH</span>
         </div>
         <div style={{ fontFamily: 'var(--font-subhead)', fontStyle: 'italic', fontSize: 15, color: '#9c8657', marginBottom: 18 }}>
-          &ldquo;Per te, ad astra&rdquo; — bằng nỗ lực tự thân, vươn tới các vì sao
+          &ldquo;Per te, ad astra&rdquo; · Lớp học Quyết thắng - Tiếng Anh Đồng hành
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginBottom: 14 }}>
           <Link href="/privacy" style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: '#9c8657', textDecoration: 'none' }}>Chính sách bảo mật</Link>

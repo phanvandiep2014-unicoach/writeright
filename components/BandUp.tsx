@@ -63,7 +63,7 @@ export function BandUpCelebration({ band }: { band: number }) {
       x.fillText(band.toFixed(1), 540, 620);
       x.fillStyle = '#E7CE8E';
       x.font = 'italic 42px "EB Garamond", serif';
-      x.fillText('“Per te, ad astra” — bằng nỗ lực tự thân, vươn tới các vì sao', 540, 726);
+      x.fillText('Lớp học Quyết thắng - Tiếng Anh Đồng hành', 540, 726);
       x.strokeStyle = 'rgba(200,161,75,.5)'; x.lineWidth = 2;
       x.beginPath(); x.moveTo(340, 790); x.lineTo(740, 790); x.stroke();
       x.fillStyle = 'rgba(231,206,142,.95)';

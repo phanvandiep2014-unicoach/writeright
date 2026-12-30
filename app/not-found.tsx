@@ -17,7 +17,7 @@ export default function NotFound() {
         <Link href="/evaluate" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Chấm bài ngay</Link>
       </div>
       <p style={{ fontFamily: 'var(--font-subhead)', fontStyle: 'italic', fontSize: 14, color: 'rgba(231,206,142,.5)', marginTop: 36 }}>
-        “Per te, ad astra” — bằng nỗ lực tự thân, vươn tới các vì sao
+        “Per te, ad astra” · Lớp học Quyết thắng - Tiếng Anh Đồng hành
       </p>
     </div>
   );
