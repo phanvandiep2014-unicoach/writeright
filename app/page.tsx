@@ -75,9 +75,9 @@ export default function Home() {
           Dán bài luận hoặc chụp ảnh bài viết tay. Nhận điểm band, sửa lỗi chi tiết và bài mẫu Band 9 trong vài giây.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 36, flexWrap: 'wrap' }}>
-          <Link href="/evaluate" className="btn-royal">✦ Chấm bài miễn phí</Link>
-          <Link href="/mock" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>⏱ Thi thử có tính giờ</Link>
-          <Link href="/courses" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>📘 Khóa học Writing</Link>
+          <Link href="/evaluate" className="btn-royal">Chấm bài miễn phí</Link>
+          <Link href="/mock" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Thi thử có tính giờ</Link>
+          <Link href="/courses" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Khóa học Writing</Link>
           <a href={withBase("/pricing")} className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Xem bảng giá</a>
         </div>
 
@@ -195,7 +195,7 @@ export default function Home() {
           <span style={{ fontFamily: 'var(--font-wordmark)', fontWeight: 900, fontSize: 16, color: 'var(--champagne)' }}>UNICOACH</span>
         </div>
         <div style={{ fontFamily: 'var(--font-subhead)', fontStyle: 'italic', fontSize: 15, color: '#9c8657', marginBottom: 18 }}>
-          &ldquo;Per te, ad astra&rdquo; — through you, to the stars
+          &ldquo;Per te, ad astra&rdquo; — bằng nỗ lực tự thân, vươn tới các vì sao
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginBottom: 14 }}>
           <Link href="/privacy" style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: '#9c8657', textDecoration: 'none' }}>Chính sách bảo mật</Link>
