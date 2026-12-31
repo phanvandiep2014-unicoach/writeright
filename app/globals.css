@@ -38,6 +38,10 @@ body {
 .app-logo-wordmark { font-family: var(--font-wordmark); font-weight: 900; font-size: 17px; letter-spacing: .03em; color: var(--champagne); }
 .app-nav-link { font-family: var(--font-body); font-size: .9rem; color: rgba(231,206,142,.65); text-decoration: none; transition: color .18s; }
 .app-nav-link:hover { color: var(--champagne); }
+/* 31/12/2026: khi chạy dưới unicoach.vn/writeright, header chung UNICOACH (gắn html.uc-hdr) đã có logo, đổi sáng tối và đăng nhập
+   → ẩn phần trùng ở thanh WriteRight, thanh này chỉ còn các mục riêng của WriteRight. Ở writeright.unicoach.vn không đổi gì. */
+.wr-hdr-dup { display: flex; }
+html.uc-hdr .wr-hdr-dup, html.uc-hdr .app-header a:has(> .app-logo-wordmark) { display: none; }
 
 /* ── Utilities ───────────────────────────────────────────────────────────── */
 @layer utilities {
