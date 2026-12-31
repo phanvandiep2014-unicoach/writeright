@@ -4,6 +4,7 @@ import './globals.css';
 import './writeright-theme.css';
 import FunnelTracker from '@/components/FunnelTracker';
 import { withBase } from '@/lib/base-path';
+import { EB_GARAMOND_CSS } from './brand-fonts';
 
 /* ============================================================
    Brand fonts â loaded via next/font so the @font-face rules
@@ -26,7 +27,7 @@ const prata = Prata({
   variable: '--font-prata',
   display: 'swap',
 });
-// EB Garamond được tự host (public/fonts + @font-face trong globals.css) thay vì next/font/google:
+// EB Garamond được tự host (public/fonts + @font-face trong app/brand-fonts.ts) thay vì next/font/google:
 // next/font phát cả subset latin-ext (113 KB) mà unicode-range của nó trùm lên chữ đ/Đ, nên MỌI trang
 // tiếng Việt đều phải tải thêm file đó chỉ vì một chữ "đ". Tự host chỉ giữ latin + vietnamese (~55 KB).
 
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preload" href={withBase("/fonts/ebgaramond-normal-latin.woff2")} as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href={withBase("/fonts/ebgaramond-normal-vietnamese.woff2")} as="font" type="font/woff2" crossOrigin="anonymous" />
+        <style dangerouslySetInnerHTML={{ __html: EB_GARAMOND_CSS }} />
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH }} />
       </head>
       <body className="min-h-screen antialiased">
