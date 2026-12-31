@@ -33,6 +33,8 @@ export type LmsSsoPayload = {
    * /sso route coi như "không có ý kiến", không tự hạ quyền ai.
    */
   is_active_student?: boolean;
+  /** 31/12/2026: phiếu đồng ý nghiên cứu trên LMS đang có hiệu lực → /sso cấp quà một lần (lib/qua-nghien-cuu.ts). */
+  research_gift?: boolean;
   /**
    * Có giá trị khi đây là chặng Writing trong bài thi thử 4 kỹ năng điều phối
    * bởi `ielts-module` (Listening → Reading → Writing → nghỉ → Speaking).
