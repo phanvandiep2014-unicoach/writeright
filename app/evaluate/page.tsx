@@ -476,7 +476,7 @@ return (
 <div className="min-h-screen">
 {/* Header */}
 <header className="app-header">
-<div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+<div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
 <Link href="/" className="flex items-center gap-2">
 <img src={withBase("/favicon.svg")} alt="" width={30} height={30} />
 <span className="app-logo-wordmark">Write<span className="gold-foil">Right</span></span>
