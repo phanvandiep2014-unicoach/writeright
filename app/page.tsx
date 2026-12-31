@@ -24,23 +24,23 @@ export default function Home() {
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
 
       {/* Header */}
-      <header style={{
+      <header className="wr-home-header" style={{
         position: 'sticky', top: 0, zIndex: 50,
         background: 'rgba(17,24,58,.97)', backdropFilter: 'blur(8px)',
         borderBottom: '1px solid rgba(200,161,75,.25)'
       }}>
         <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="wr-hdr-dup" style={{ alignItems: 'center', gap: 10 }}>
             <Crest size={32} />
             <span style={{ fontFamily: 'var(--font-wordmark)', fontWeight: 900, fontSize: 19, letterSpacing: '.03em', color: 'var(--champagne)' }}>
               Write<span className="gold-foil">Right</span>
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <ThemeToggle />
+            <span className="wr-hdr-dup"><ThemeToggle /></span>
             <Link href="/courses" className="app-nav-link" style={{ fontSize: 14 }}>Khóa học</Link>
             <Link href="/mock" className="app-nav-link" style={{ fontSize: 14 }}>Thi thử</Link>
-            <UserMenu />
+            <span className="wr-hdr-dup"><UserMenu /></span>
             <Link href="/evaluate" className="btn-royal hidden sm:inline-block" style={{ fontSize: 14, padding: '9px 18px' }}>Chấm bài ngay</Link>
           </div>
         </div>

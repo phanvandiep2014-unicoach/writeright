@@ -1,6 +1,7 @@
 'use client';
 import { ReactNode } from 'react';
 import { useEntitlement } from '@/hooks/useEntitlement';
+import { withBase } from '@/lib/base-path';
 
 /**
  * <DetailGate> wraps the part of the result a free user must NOT see in full:
@@ -55,7 +56,7 @@ export function DetailGate({
           <em>sửa thế nào</em> — phần giúp điểm thật sự đi lên.
         </p>
         <button className="btn-royal" onClick={onUpgrade}>
-          Mở khoá chi tiết — từ 90.000đ
+          Mở khoá chi tiết — xem các gói
         </button>
         <small style={{ fontFamily: 'var(--font-body)', color: 'var(--royal-oxblood)' }}>
           Học viên UNICOACH dùng mã lớp được ưu đãi riêng.
@@ -70,8 +71,29 @@ export function DetailGate({
  * evaluations and turns the scarcity into a gentle, recurring upgrade prompt.
  */
 export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
-  const { isPaid, freeLeft, loading, freeFullCredits, hasFreeFullAccess } = useEntitlement();
+  const { isPaid, freeLeft, loading, freeFullCredits, hasFreeFullAccess, signedIn } = useEntitlement();
   if (loading || isPaid) return null;
+
+  // Khách chưa đăng nhập: nói trước khi họ gõ bài (31/12/2026). Trước đây khách gõ xong cả bài mới gặp màn đăng nhập.
+  if (!signedIn) {
+    return (
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: 12, flexWrap: 'wrap',
+          background: 'var(--ivory)', border: 'var(--hairline)',
+          borderRadius: 10, padding: '10px 16px', marginBottom: 16,
+        }}
+      >
+        <span style={{ fontFamily: 'var(--font-body)', color: 'var(--sepia-ink)' }}>
+          Bạn cần <strong>đăng nhập để nhận kết quả chấm</strong>, miễn phí. Đăng nhập trước, hoặc viết xong rồi đăng nhập đều được.
+        </span>
+        <a className="btn-ghost" href={withBase('/login?next=/evaluate')} style={{ padding: '.5rem 1rem', fontSize: '.95rem' }}>
+          Đăng nhập
+        </a>
+      </div>
+    );
+  }
 
   // Học viên mới từ UNICOACH LMS: nói đúng thứ họ đang có, đừng đếm ngược
   // hạn mức tuần vào mặt họ ngay ở lần đầu.
@@ -113,7 +135,7 @@ export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
         style={{ padding: '.5rem 1rem', fontSize: '.95rem' }}
         onClick={onUpgrade}
       >
-        {out ? 'Nâng cấp để chấm không giới hạn' : 'Xem gói nâng cấp'}
+        {out ? 'Xem gói có thêm lượt chấm' : 'Xem gói nâng cấp'}
       </button>
     </div>
   );
