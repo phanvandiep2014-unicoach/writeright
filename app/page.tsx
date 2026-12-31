@@ -7,12 +7,17 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { withBase } from '@/lib/base-path';
 
 const features = [
-  { icon: 'star', title: 'Chấm điểm 4 tiêu chí', desc: 'Task Achievement, Lexical Resource, Grammar, Coherence — chuẩn IELTS.' },
+  { icon: 'star', title: 'Chấm điểm 4 tiêu chí', desc: 'Task Achievement, Lexical Resource, Grammar, Coherence — theo tiêu chí công khai của IELTS.' },
   { icon: 'quill', title: 'Sửa lỗi chi tiết', desc: 'AI phát hiện và giải thích từng lỗi ngữ pháp, từ vựng, collocation.' },
   { icon: 'scroll', title: 'Bài mẫu Band 9', desc: 'Tự động tạo mở bài mẫu Band 9 cho mọi đề bài.' },
-  { icon: 'camera', title: 'Chụp ảnh bài viết', desc: 'Chụp ảnh bài viết tay — AI đọc và chấm điểm ngay.' },
+  { icon: 'camera', title: 'Chụp ảnh bài viết', desc: 'Chụp ảnh bài viết tay để AI đọc và chấm (gói Laureate).' },
   { icon: 'progress', title: 'Theo dõi tiến bộ', desc: 'Dashboard cá nhân, xem lịch sử điểm và sự tiến bộ.' },
   { icon: 'telescope', title: 'Forecast đề thi', desc: 'Cập nhật đề dự đoán Writing mới nhất mỗi tháng.' },
+];
+
+const packs = [
+  { name: 'Thử sức 14 ngày', price: '49.000đ', desc: '3 lượt chấm Writing và 15 phút chấm Speaking' },
+  { name: 'Writing 10 lượt', price: '99.000đ', desc: '10 lượt chấm Writing, dùng trong 90 ngày' },
 ];
 
 function Crest({ size = 40 }: { size?: number }) {
@@ -72,7 +77,7 @@ export default function Home() {
         </h1>
 
         <p style={{ fontFamily: 'var(--font-subhead)', fontSize: 20, color: '#cdbb8e', maxWidth: 560, margin: '22px auto 0', lineHeight: 1.55 }}>
-          Dán bài luận hoặc chụp ảnh bài viết tay. Nhận điểm band, sửa lỗi chi tiết và bài mẫu Band 9 trong vài giây.
+          Dán bài luận, nhận band ước tính theo 4 tiêu chí công khai của IELTS sau khoảng 2 phút. Gói trả phí có thêm phần sửa từng lỗi và bài mẫu.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 36, flexWrap: 'wrap' }}>
           <Link href="/evaluate" className="btn-royal">Chấm bài miễn phí</Link>
@@ -80,9 +85,12 @@ export default function Home() {
           <Link href="/courses" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Khóa học Writing</Link>
           <a href={withBase("/pricing")} className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Xem bảng giá</a>
         </div>
+        <p style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e', margin: '18px auto 0' }}>
+          Miễn phí 1 bài mỗi tuần. Cần đăng nhập bằng Google để nhận kết quả.
+        </p>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: 52, marginTop: 52, flexWrap: 'wrap' }}>
-          {[['4', 'Tiêu chí chấm'], ['9.0', 'Bài mẫu Band'], ['< 15s', 'Thời gian chấm']].map(([num, label]) => (
+          {[['4', 'Tiêu chí chấm'], ['9.0', 'Bài mẫu Band'], ['~2 phút', 'Thời gian chấm']].map(([num, label]) => (
             <div key={label} style={{ textAlign: 'center' }}>
               <div style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 38, lineHeight: 1 }} className="gold-foil">{num}</div>
               <div style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--imperial-gold)', marginTop: 8 }}>{label}</div>
@@ -133,7 +141,7 @@ export default function Home() {
             <div style={{ fontFamily: 'var(--font-subhead)', fontStyle: 'italic', fontSize: 15, color: '#9c8657', marginBottom: 22 }}>/ tháng</div>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 26 }}>
               <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e' }}>✓ 1 bài chấm / tuần</li>
-              <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e' }}>✓ Xem band tổng ngay lập tức</li>
+              <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e' }}>✓ Xem band tổng</li>
               <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e' }}>✓ Gợi ý chung để cải thiện</li>
               <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#5a4a3a', textDecoration: 'line-through' }}>✗ Điểm 4 tiêu chí chi tiết</li>
               <li style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#5a4a3a', textDecoration: 'line-through' }}>✗ Sửa lỗi inline + vòng viết lại</li>
@@ -176,6 +184,21 @@ export default function Home() {
             <Link href="/pricing" className="btn-ghost" style={{ display: 'block', textAlign: 'center', color: 'var(--champagne)', borderColor: 'rgba(200,161,75,.3)' }}>Chọn Laureate</Link>
           </div>
         </div>
+        {/* Gói lượt mua một lần — giá và số lượt khớp PACK_CARDS trong components/PricingRoyal.tsx */}
+        <p style={{ textAlign: 'center', fontFamily: 'var(--font-subhead)', fontSize: 18, color: 'var(--champagne)', margin: '38px 0 16px' }}>
+          Chỉ cần chấm vài bài trước ngày thi? Mua lẻ theo lượt, không đăng ký tháng.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 22 }}>
+          {packs.map((p) => (
+            <div key={p.name} style={{ background: '#161E48', border: '1px solid rgba(200,161,75,.18)', borderRadius: 8, padding: '22px 26px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-subhead)', fontWeight: 600, fontSize: 16, color: 'var(--imperial-gold)' }}>{p.name} · {p.price}</div>
+                <div style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e', marginTop: 4 }}>{p.desc}</div>
+              </div>
+              <Link href="/pricing" className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(200,161,75,.3)' }}>Xem gói</Link>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* CTA */}
@@ -183,7 +206,7 @@ export default function Home() {
         <div className="foil-rule" style={{ width: 80, margin: '0 auto 24px' }} />
         <h2 className="heading-vi honorific" style={{ fontSize: 'clamp(20px,3vw,27px)', marginBottom: 14 }}>Sẵn sàng nâng Band Writing?</h2>
         <p style={{ fontFamily: 'var(--font-subhead)', fontSize: 19, color: 'var(--ink)', opacity: .75, marginBottom: 30 }}>
-          Chấm bài theo đúng 4 tiêu chí IELTS — nhận phản hồi chi tiết trong vài giây.
+          Chấm bài theo đúng 4 tiêu chí IELTS — nhận phản hồi sau khoảng 2 phút.
         </p>
         <Link href="/evaluate" className="btn-royal">Chấm bài ngay →</Link>
       </section>

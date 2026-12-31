@@ -21,12 +21,14 @@ export function useEntitlement() {
   const [usedThisWeek, setUsedThisWeek] = useState(0);
   const [freeFullCredits, setFreeFullCredits] = useState(0);
   const [freeFullUntil, setFreeFullUntil] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    setSignedIn(!!user);
     if (!user) {
       setPlan('free'); setUsedThisWeek(0);
       setFreeFullCredits(0); setFreeFullUntil(null);
@@ -75,6 +77,8 @@ export function useEntitlement() {
     plan,
     isPaid,
     loading,
+    /** Đã đăng nhập hay chưa: khách chưa đăng nhập cần được báo trước khi viết bài. */
+    signedIn,
     freeLeft,
     /** Còn lượt chấm đầy đủ miễn phí do LMS cấp (chưa tiêu). */
     freeFullCredits,

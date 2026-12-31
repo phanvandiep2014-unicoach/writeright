@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'WriteRight — AI IELTS Writing Coach',
-    description: 'Nhận phản hồi chuẩn giám khảo cho bài IELTS Writing trong vài giây.',
+    description: 'Nhận band ước tính và góp ý theo 4 tiêu chí công khai của IELTS Writing.',
     images: [withBase('/og-image.png')],
   },
 };

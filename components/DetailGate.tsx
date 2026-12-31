@@ -70,7 +70,7 @@ export function DetailGate({
  * evaluations and turns the scarcity into a gentle, recurring upgrade prompt.
  */
 export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
-  const { isPaid, freeLeft, loading, freeFullCredits, hasFreeFullAccess } = useEntitlement();
+  const { isPaid, signedIn, freeLeft, loading, freeFullCredits, hasFreeFullAccess } = useEntitlement();
   if (loading || isPaid) return null;
 
   // Học viên mới từ UNICOACH LMS: nói đúng thứ họ đang có, đừng đếm ngược
@@ -104,7 +104,9 @@ export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
       }}
     >
       <span style={{ fontFamily: 'var(--font-body)', color: 'var(--sepia-ink)' }}>
-        {out
+        {!signedIn
+          ? 'Miễn phí 1 bài mỗi tuần. Bạn cần đăng nhập bằng Google để nhận kết quả.'
+          : out
           ? 'Bạn đã dùng hết lượt chấm miễn phí tuần này.'
           : `Còn ${freeLeft} lượt chấm miễn phí tuần này.`}
       </span>
@@ -113,7 +115,7 @@ export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
         style={{ padding: '.5rem 1rem', fontSize: '.95rem' }}
         onClick={onUpgrade}
       >
-        {out ? 'Nâng cấp để chấm không giới hạn' : 'Xem gói nâng cấp'}
+        {out ? 'Xem gói để chấm tiếp' : 'Xem gói nâng cấp'}
       </button>
     </div>
   );
