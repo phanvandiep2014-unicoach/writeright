@@ -6,7 +6,7 @@
  *  - Tài khoản đã gắn mã học viên LMS trả lời trên LMS, để mỗi người chỉ có một phiếu.
  * File này chỉ có logic thuần, không gọi mạng → scripts/check-phieu-nghien-cuu.ts kiểm tra trực tiếp.
  */
-export const TEXT_VERSION = 'phieu-wr-web@2026-12-26';
+export const TEXT_VERSION = 'phieu-wr-web@2026-12-31';
 export const LMS_FORM_URL = 'https://unicoach.vn/phieu-nghien-cuu.html';
 export const CONTACT = { email: 'mentorphan7777@gmail.com', phone: '0868389848' };
 
@@ -15,11 +15,12 @@ export const FORM = {
   study: 'Bài viết IELTS của người học Việt Nam và bản viết lại bằng AI: lập trường, giọng tác giả và nhu cầu đào tạo',
   sections: [
     ['Người thực hiện', `ThS. Phan Văn Đức, Khoa Ngoại ngữ - Tiếng Việt, Trường Đại học Trần Quốc Tuấn. Liên hệ: ${CONTACT.email} · ${CONTACT.phone}`],
-    ['Vì sao bạn nhận được phiếu này', 'Bạn đã nộp bài IELTS Writing trên WriteRight. Chúng tôi muốn tìm hiểu khi AI viết lại bài cho "lên band", cách người viết thể hiện quan điểm thay đổi ra sao. Chúng tôi cũng muốn biết người học Việt Nam thường gặp khó ở tiêu chí nào.'],
+    ['Vì sao bạn nhận được phiếu này', 'Bạn đã hoặc sẽ nộp bài IELTS Writing trên WriteRight. Chúng tôi muốn tìm hiểu khi AI viết lại bài cho "lên band", cách người viết thể hiện quan điểm thay đổi ra sao. Chúng tôi cũng muốn biết người học Việt Nam thường gặp khó ở tiêu chí nào.'],
     ['Chúng tôi dùng gì', 'Các bài bạn nộp trên WriteRight từ 07/2026 đến 31/03/2027, điểm band từng tiêu chí, nhận xét và bản viết lại do AI tạo. Bạn không phải làm thêm gì.'],
     ['Bảo mật', 'Tên, email và mọi chi tiết nhận dạng được xóa trước khi phân tích. Bài được gán mã. Kết quả công bố chủ yếu là số liệu tổng hợp. Nếu trích một câu ngắn, chúng tôi chỉ trích khi bạn đồng ý ở ô 3 và sẽ bỏ chi tiết có thể nhận ra bạn. Dữ liệu chỉ nhóm nghiên cứu được xem và được xóa sau 5 năm.'],
-    ['Tự nguyện', `Đồng ý hay không là quyền của bạn. Quyết định này không ảnh hưởng tới việc học, điểm, nhận xét hay quyền dùng WriteRight. Bạn có thể rút lại bất cứ lúc nào ngay trên trang này hoặc bằng cách nhắn ${CONTACT.email}. Bài của bạn được gỡ khỏi nghiên cứu trong vòng 7 ngày. Sau khi kết quả đã in, phần số liệu tổng hợp không thể gỡ, nhưng bài của bạn sẽ không được dùng tiếp.`],
-    ['Lợi ích và rủi ro', 'Không có tiền thù lao. Rủi ro rất thấp vì dữ liệu đã ẩn danh. Kết quả sẽ giúp cải thiện cách dạy viết và cách dùng AI trong luyện thi.'],
+    ['Tự nguyện', `Đồng ý hay không là quyền của bạn. Nếu không tham gia, bạn chỉ không nhận quà cảm ơn. Việc học, điểm, nhận xét và quyền dùng WriteRight hiện có của bạn vẫn giữ nguyên. Bạn có thể rút lại bất cứ lúc nào ngay trên trang này hoặc bằng cách nhắn ${CONTACT.email}. Bài của bạn được gỡ khỏi nghiên cứu trong vòng 7 ngày. Sau khi kết quả đã in, phần số liệu tổng hợp không thể gỡ, nhưng bài của bạn sẽ không được dùng tiếp.`],
+    ['Quà cảm ơn', 'Khi phiếu có hiệu lực, bạn nhận một tháng WriteRight miễn phí: 15 lượt chấm đầy đủ, dùng trong 30 ngày. Học viên đang học tại UNICOACH đã có sẵn WriteRight nên được nâng lên Laureate 30 ngày, và trả lời phiếu trên LMS để nhận thêm XP. Mỗi người nhận một lần. Quà như nhau dù bạn có tích ô 3, ô 4 hay không và dù điểm bài viết cao hay thấp. Nếu rút lại sau này, bạn vẫn giữ quà đã nhận.'],
+    ['Lợi ích và rủi ro', 'Ngoài quà cảm ơn ở trên, không có thù lao bằng tiền. Rủi ro rất thấp vì dữ liệu đã ẩn danh. Kết quả sẽ giúp cải thiện cách dạy viết và cách dùng AI trong luyện thi.'],
     ['Nơi công bố', 'Hội thảo LLCE 2027 (Trường ĐHSP Hà Nội 2), Hội thảo LARC 2027 và tạp chí khoa học quốc tế.'],
   ] as [string, string][],
   choices: [
@@ -36,7 +37,7 @@ export type Answer = { status: Status; quote_ok: boolean; interview_ok: boolean;
 export type Row = Answer & { id: number; user_id: string };
 export type NewRow = Omit<Answer, 'created_at'>;
 /** Phần GET /api/phieu-nghien-cuu trả cho trang phiếu và khung mời. */
-export type FormState = { answer: Answer | null; linked: boolean; invite: boolean };
+export type FormState = { answer: Answer | null; linked: boolean; invite: boolean; gifted: boolean };
 
 const STAFF = ['admin', 'teacher', 'assistant'];
 export const isStaff = (role?: string | null) => !!role && STAFF.includes(role);
@@ -56,9 +57,9 @@ export function readSubmission(body: any, current: Answer | null): { row: NewRow
   return { row: { status: b.adult ? 'dong_y' : 'duoi_18', quote_ok: b.quote === true, interview_ok: b.interview === true, text_version: TEXT_VERSION } };
 }
 
-/** Chỉ mời người đã có bài chấm, chưa trả lời, không phải nhân sự và chưa gắn mã LMS (LMS mời riêng). */
-export const shouldInvite = (p: { answer: Answer | null; linked: boolean; role?: string | null; essays: number }) =>
-  !p.answer && !p.linked && !isStaff(p.role) && p.essays > 0;
+/** Mời mọi người dùng, kể cả khách mới chưa có bài: chưa trả lời, không phải nhân sự và chưa gắn mã LMS (LMS mời riêng). */
+export const shouldInvite = (p: { answer: Answer | null; linked: boolean; role?: string | null }) =>
+  !p.answer && !p.linked && !isStaff(p.role);
 
 /** Dòng mới nhất của mỗi người là lựa chọn hiện tại. */
 export function latestPerUser(rows: Row[]): Row[] {

@@ -6,15 +6,16 @@ import s from './phieu.module.css';
 
 export const metadata: Metadata = {
   title: 'Phiếu đồng ý tham gia nghiên cứu — WriteRight',
+  description: 'Mời bạn tham gia nghiên cứu về bài viết IELTS và bản viết lại bằng AI. Người tham gia được tặng một tháng WriteRight.',
   robots: { index: false, follow: false },
 };
 
-// Phải đăng nhập mới vào được (middleware.ts). Thông tin nghiên cứu hiện trước, các ô chọn ở cuối trang.
+// Ai cũng đọc được, kể cả khách mới; gửi phiếu thì phải đăng nhập (ConsentForm). Thông tin nghiên cứu hiện trước, các ô chọn ở cuối trang.
 export default function Page() {
   return (
     <div className={s.page}>
       <main className={s.wrap}>
-        <Link href="/dashboard" className={s.back}>← Về Dashboard</Link>
+        <Link href="/" className={s.back}>← Về WriteRight</Link>
         <h1 className={s.title}>{FORM.title}</h1>
         <p className={s.soft}>{FORM.study}</p>
         <ConsentForm>

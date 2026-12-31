@@ -24,7 +24,7 @@ export function ResearchInvite() {
   return (
     <section aria-label="Lời mời tham gia nghiên cứu" style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(200,161,75,.3)', borderRadius: 14, padding: '18px 20px', marginBottom: 24, fontFamily: 'var(--font-body)' }}>
       <p style={{ margin: '0 0 12px', fontSize: 17, lineHeight: 1.55, color: 'var(--ivory)' }}>
-        Nhóm nghiên cứu xin phép dùng bài viết đã ẩn danh của bạn để tìm hiểu AI thay đổi giọng văn người học ra sao. Bạn đọc phiếu rồi tự quyết định, đồng ý hay không đều không ảnh hưởng tới việc học.
+        Nhóm nghiên cứu xin phép dùng bài viết đã ẩn danh của bạn để tìm hiểu AI thay đổi giọng văn người học ra sao. Người tham gia được tặng một tháng WriteRight. Bạn đọc phiếu rồi tự quyết định, không tham gia cũng không ảnh hưởng tới việc học.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <Link href="/phieu-nghien-cuu" style={{ ...btn, border: '1px solid var(--imperial-gold)' }}>Đọc phiếu</Link>
