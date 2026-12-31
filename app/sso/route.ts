@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase-admin';
 import { verifyLmsToken, lmsEmailFor } from '@/lib/unicoach';
+import { grantResearchGift } from '@/lib/qua-nghien-cuu';
 import { BASE } from '@/lib/base-path';
 
 export const dynamic = 'force-dynamic';
@@ -115,6 +116,9 @@ export async function GET(request: Request) {
         .eq('enrolled_override', true);
       if (revokeErr) console.error('[sso] không hạ được quyền sau khi học viên ngừng học:', revokeErr.message);
     }
+
+    // Quà tham gia nghiên cứu: chạy SAU phần cấp/hạ quyền ở trên để biết đúng ai đang học.
+    if (payload.research_gift === true) await grantResearchGift(admin, userId);
 
     // Sinh magic link rồi để /auth/confirm đổi lấy phiên (đặt cookie đúng chuẩn @supabase/ssr).
     const { data: link, error: linkErr } = await admin.auth.admin.generateLink({

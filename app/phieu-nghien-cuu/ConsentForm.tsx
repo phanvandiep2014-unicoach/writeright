@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { withBase } from '@/lib/base-path';
 import { FORM, LMS_FORM_URL, TEXT_VERSION, type Answer, type ChoiceKey, type FormState } from '@/lib/phieu-nghien-cuu';
 import s from './phieu.module.css';
@@ -26,6 +27,7 @@ export function ConsentForm({ children }: { children: ReactNode }) {
   const [adult, setAdult] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [guest, setGuest] = useState(false);
 
   // Ô chỉ được tích lại theo đúng câu trả lời người dùng đã gửi trước đó. Chưa trả lời thì mọi ô để trống.
   function show(d: FormState) {
@@ -41,7 +43,7 @@ export function ConsentForm({ children }: { children: ReactNode }) {
       const r = await fetch(API, body
         ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
         : { cache: 'no-store' });
-      if (r.status === 401 && !body) { window.location.href = withBase('/login?next=/phieu-nghien-cuu'); return; }
+      if (r.status === 401 && !body) { setGuest(true); return; }
       const d = await r.json();
       if (!r.ok) { setErr(d.error || 'Có lỗi, bạn thử lại.'); return; }
       show(d);
@@ -58,10 +60,19 @@ export function ConsentForm({ children }: { children: ReactNode }) {
   return (
     <>
       {a && <StatusBox a={a} />}
+      {a?.status === 'dong_y' && state?.gifted && (
+        <div className={s.status}><h2 className={s.h2}>Bạn đã nhận quà cảm ơn</h2>
+          <p className={s.p}>Một tháng WriteRight đã được cộng vào tài khoản của bạn. <Link href="/evaluate">Chấm bài ngay</Link></p></div>
+      )}
       {children}
       <div className={s.box}>
         <h2 className={s.h2}>{joined ? 'Lựa chọn hiện tại của bạn' : 'Lựa chọn của bạn'}</h2>
-        {!state ? (
+        {guest ? (
+          <>
+            <p className={s.p}>Bạn đăng nhập để trả lời phiếu. Chưa có tài khoản thì đăng nhập bằng Google là tạo được ngay, miễn phí.</p>
+            <Link className={`btn-foil ${s.btn}`} href="/login?next=/phieu-nghien-cuu">Đăng nhập để tham gia</Link>
+          </>
+        ) : !state ? (
           err ? <><p className={s.err} role="alert">{err}</p><button type="button" className={s.btn} disabled={busy} onClick={() => call()}>Tải lại</button></>
             : <p className={s.p}>Đang tải…</p>
         ) : state.linked && !a ? (

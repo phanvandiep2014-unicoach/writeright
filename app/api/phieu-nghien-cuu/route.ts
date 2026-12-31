@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase-server';
 import { createAdminSupabase } from '@/lib/supabase-admin';
+import { grantResearchGift } from '@/lib/qua-nghien-cuu';
 import { isStaff, readSubmission, shouldInvite, type Answer, type FormState } from '@/lib/phieu-nghien-cuu';
 
 /**
@@ -21,18 +22,20 @@ async function currentUserId() {
 
 async function load(userId: string): Promise<FormState & { staff: boolean }> {
   const db = createAdminSupabase();
-  const [ans, prof, ev] = await Promise.all([
+  const [ans, prof, gift] = await Promise.all([
     db.from('research_consents').select('status, quote_ok, interview_ok, text_version, created_at')
       .eq('user_id', userId).order('id', { ascending: false }).limit(1).maybeSingle(),
     db.from('profiles').select('role, lms_student_code').eq('id', userId).maybeSingle(),
-    db.from('evaluations').select('id').eq('user_id', userId).limit(1),
+    db.from('profiles').select('research_gift_at').eq('id', userId).maybeSingle(),
   ]);
-  const error = ans.error || prof.error || ev.error;
+  const error = ans.error || prof.error;
   if (error) throw new Error(error.message);
+  // Cột quà chưa có (chưa chạy sql/qua-nghien-cuu.sql) → coi như chưa nhận, phiếu vẫn chạy bình thường.
+  if (gift.error) console.error('[phieu-nghien-cuu] quà:', gift.error.message);
   const answer = (ans.data as Answer | null) ?? null;
   const linked = !!prof.data?.lms_student_code;
   const role = prof.data?.role;
-  return { answer, linked, invite: shouldInvite({ answer, linked, role, essays: ev.data?.length ?? 0 }), staff: isStaff(role) };
+  return { answer, linked, invite: shouldInvite({ answer, linked, role }), gifted: !!gift.data?.research_gift_at, staff: isStaff(role) };
 }
 
 export async function GET() {
@@ -61,7 +64,9 @@ export async function POST(req: Request) {
     const { data, error } = await createAdminSupabase().from('research_consents').insert({ user_id: userId, ...r.row })
       .select('status, quote_ok, interview_ok, text_version, created_at').single();
     if (error) throw new Error(error.message);
-    return reply({ answer: data as Answer, linked: cur.linked, invite: false } satisfies FormState);
+    // Quà chỉ khi phiếu có hiệu lực (đủ 18 tuổi, đã đồng ý). Cấp hỏng thì người dùng bấm "Lưu thay đổi" để thử lại.
+    const got = r.row.status === 'dong_y' && !cur.gifted ? !!(await grantResearchGift(createAdminSupabase(), userId)) : false;
+    return reply({ answer: data as Answer, linked: cur.linked, invite: false, gifted: cur.gifted || got } satisfies FormState);
   } catch (e) {
     console.error('[phieu-nghien-cuu] ghi:', (e as Error).message);
     return reply({ error: FAIL }, 500);

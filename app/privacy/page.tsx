@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           Chính sách bảo mật
         </h1>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: '#9c8657', marginBottom: 40 }}>
-          Cập nhật lần cuối: 31/12/2026
+          Cập nhật lần cuối: 01/01/2027
         </p>
 
         <div style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: '#cdbb8e', lineHeight: 1.8, display: 'flex', flexDirection: 'column', gap: 32 }}>

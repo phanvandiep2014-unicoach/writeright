@@ -3,6 +3,7 @@
  * Chạy: npm run check:phieu
  */
 import assert from 'node:assert';
+import { giftPatch } from '../lib/qua-nghien-cuu';
 import { consentedCsv, latestPerUser, overview, readSubmission, shouldInvite, TEXT_VERSION, type Answer, type Person, type Row, type Status } from '../lib/phieu-nghien-cuu';
 
 let n = 0;
@@ -42,10 +43,9 @@ t('rút lại xóa luôn ô trích câu và phỏng vấn', () => {
   const r = readSubmission({ join: false, quote: true, interview: true }, { ...ans('dong_y'), quote_ok: true });
   assert.ok('row' in r && !r.row.quote_ok && !r.row.interview_ok);
 });
-t('chỉ mời người có bài, chưa trả lời, chưa gắn LMS, không phải nhân sự', () => {
-  const p = { answer: null, linked: false, role: null, essays: 1 };
+t('mời cả khách mới chưa có bài: chưa trả lời, chưa gắn LMS, không phải nhân sự', () => {
+  const p = { answer: null, linked: false, role: null };
   assert.equal(shouldInvite(p), true);
-  assert.equal(shouldInvite({ ...p, essays: 0 }), false);
   assert.equal(shouldInvite({ ...p, linked: true }), false);
   assert.equal(shouldInvite({ ...p, role: 'teacher' }), false);
   assert.equal(shouldInvite({ ...p, answer: ans('tu_choi') }), false);
@@ -72,4 +72,16 @@ t('tổng hợp: người từ chối chỉ được đếm, người rút lại
   assert.deepEqual(o.withdrawn.map(w => w.email), ['b@example.com']);
   assert.ok(!JSON.stringify(o).includes('c@example.com'));
 });
+const DAY = 86_400_000, T0 = Date.parse('2027-01-02T03:00:00.000Z'), at = (d: number) => new Date(T0 + d * DAY).toISOString();
+t('quà khách mới: 15 lượt và xem chi tiết, đúng 30 ngày', () =>
+  assert.deepEqual(giftPatch({}, T0), { gift: 'credits', patch: { research_gift_at: at(0), paid_credits: 15, paid_credits_expires_at: at(30), free_full_until: at(30) } }));
+t('quà học viên đang học: Laureate 30 ngày, cộng tiếp nếu đang có, không cộng lượt', () => {
+  assert.deepEqual(giftPatch({ enrolled_override: true, laureate_upgrade_expires_at: at(10) }, T0), { gift: 'laureate', patch: { research_gift_at: at(0), laureate_upgrade_expires_at: at(40) } });
+  assert.equal(giftPatch({ enrolled_override: true, laureate_upgrade_expires_at: at(-5) }, T0)!.patch.laureate_upgrade_expires_at, at(30));
+});
+t('quà không rút ngắn hạn cũ, cộng thêm vào lượt đã mua', () => {
+  const p = giftPatch({ paid_credits: 4, paid_credits_expires_at: at(80), free_full_until: at(50) }, T0)!.patch;
+  assert.deepEqual([p.paid_credits, p.paid_credits_expires_at, p.free_full_until], [19, at(80), at(50)]);
+});
+t('đã nhận quà thì không cấp lại', () => assert.equal(giftPatch({ research_gift_at: at(-90) }, T0), null));
 console.log(`Phiếu nghiên cứu: ${n} kiểm tra đạt.`);

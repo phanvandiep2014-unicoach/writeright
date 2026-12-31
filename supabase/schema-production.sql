@@ -32,6 +32,7 @@ create table public.profiles (
   free_full_credits integer not null default 0,
   free_full_granted_at timestamp with time zone,
   free_full_until timestamp with time zone,
+  research_gift_at timestamp with time zone,   -- sql/qua-nghien-cuu.sql
   enrolled_override boolean not null default false,
   lms_student_code text,
   tier_pending_days integer,
