@@ -25,10 +25,12 @@ export default function PrivacyPage() {
           Chính sách bảo mật
         </h1>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: '#9c8657', marginBottom: 40 }}>
-          Cập nhật lần cuối: 26/12/2026
+          Cập nhật lần cuối: 01/01/2027
         </p>
 
         <div style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: '#cdbb8e', lineHeight: 1.8, display: 'flex', flexDirection: 'column', gap: 32 }}>
+
+          <p>Đơn vị chịu trách nhiệm: Hộ kinh doanh UNICOACH, Số 8, Ngõ Nhà Thờ, Thôn 3, Xã Hòa Lạc, Hà Nội. Email: <a href="mailto:cs@unicoach.vn" style={{ color: 'var(--imperial-gold)', textDecoration: 'none' }}>cs@unicoach.vn</a>.</p>
 
           <section>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>1. Thông tin chúng tôi thu thập</h2>
@@ -48,6 +50,8 @@ export default function PrivacyPage() {
               <li>Hiển thị lịch sử chấm bài và tiến bộ trong Dashboard cá nhân.</li>
               <li>Xác minh tư cách thành viên và quản lý giới hạn lượt chấm theo gói.</li>
               <li>Xử lý thanh toán và kích hoạt gói Scholar / Laureate.</li>
+              <li>Gửi email về gói học và việc luyện viết. Email tư vấn sau khi chấm bài chỉ gửi khi bạn đã đồng ý. Khi đó, tên, email và band của bạn được chuyển sang hệ thống học tập UNICOACH LMS để tư vấn.</li>
+              <li>Làm bài mẫu cho người học khác: chỉ dùng bài của người đã đồng ý riêng cho việc này, sau khi bỏ thông tin nhận dạng.</li>
               <li>Nghiên cứu khoa học: chỉ dùng bài viết đã ẩn danh của người đã gửi <Link href="/phieu-nghien-cuu" style={{ color: 'var(--imperial-gold)' }}>phiếu đồng ý nghiên cứu</Link>.</li>
             </ul>
             <p style={{ marginTop: 12 }}>Chúng tôi <strong style={{ color: 'var(--ivory)' }}>không</strong> bán thông tin của bạn cho bên thứ ba. Chúng tôi <strong style={{ color: 'var(--ivory)' }}>không</strong> sử dụng bài luận của bạn để huấn luyện AI.</p>
@@ -57,10 +61,14 @@ export default function PrivacyPage() {
             <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>3. Bên thứ ba</h2>
             <ul style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <li><strong style={{ color: 'var(--ivory)' }}>Google OAuth:</strong> Xác thực danh tính. Chúng tôi chỉ nhận email, tên và ảnh đại diện — không nhận quyền truy cập vào tài khoản Google khác của bạn.</li>
-              <li><strong style={{ color: 'var(--ivory)' }}>Anthropic Claude API:</strong> Xử lý và chấm bài luận. Nội dung bài được gửi qua API bảo mật và không được Anthropic lưu trữ lâu dài theo điều khoản sử dụng API của họ.</li>
-              <li><strong style={{ color: 'var(--ivory)' }}>Supabase:</strong> Lưu trữ dữ liệu tài khoản và lịch sử chấm bài trên máy chủ bảo mật.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>Anthropic Claude API:</strong> Xử lý và chấm bài luận. Bài viết và ảnh bài viết tay được gửi tới máy chủ của Anthropic ở nước ngoài. Theo chính sách Anthropic công bố, dữ liệu gửi qua API thường được xóa trong vòng 30 ngày, trừ một số trường hợp như vi phạm quy định sử dụng hoặc luật yêu cầu giữ lâu hơn.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>Supabase:</strong> Lưu trữ dữ liệu tài khoản, bài viết và lịch sử chấm bài. Máy chủ đặt tại Singapore.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>Vercel:</strong> Chạy trang web và máy chủ xử lý của WriteRight.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>UNICOACH LMS:</strong> Hệ thống học tập của UNICOACH. WriteRight dùng email hoặc mã học viên để kiểm tra bạn có đang học tại UNICOACH không, và gửi kết quả chấm về hồ sơ học tập nếu tài khoản của bạn đã liên kết. Với tài khoản chưa liên kết, LMS chỉ nhận số liệu chấm bài (band, số từ, loại bài), không kèm tên hay email.</li>
+              <li><strong style={{ color: 'var(--ivory)' }}>Dịch vụ email:</strong> Chuyển thư từ hộp thư tên miền unicoach.vn tới địa chỉ email của bạn.</li>
               <li><strong style={{ color: 'var(--ivory)' }}>PayOS:</strong> Xử lý thanh toán. Thông tin thẻ không đi qua máy chủ của chúng tôi.</li>
             </ul>
+            <p style={{ marginTop: 12 }}>Như vậy, một phần dữ liệu của bạn được lưu và xử lý ngoài Việt Nam. Bạn không nên ghi tên thật, số điện thoại hay địa chỉ vào bài viết.</p>
           </section>
 
           <section>
@@ -72,9 +80,10 @@ export default function PrivacyPage() {
             <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>5. Quyền của bạn</h2>
             <ul style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <li>Yêu cầu xóa tài khoản và toàn bộ dữ liệu liên quan.</li>
-              <li>Xuất lịch sử chấm bài của bạn (tính năng đang phát triển).</li>
+              <li>Hỏi chúng tôi đang giữ dữ liệu gì về bạn, xin một bản sao và yêu cầu sửa thông tin sai.</li>
+              <li>Ngừng nhận email nhắc học và email tư vấn bằng link hủy ở cuối thư.</li>
               <li>Rút lại sự đồng ý tham gia nghiên cứu bất cứ lúc nào tại <Link href="/phieu-nghien-cuu" style={{ color: 'var(--imperial-gold)' }}>phiếu đồng ý nghiên cứu</Link>.</li>
-              <li>Rút lại các đồng ý khác bằng cách xóa tài khoản.</li>
+              <li>Rút lại các đồng ý khác bằng cách gửi email cho chúng tôi, không cần xóa tài khoản.</li>
             </ul>
             <p style={{ marginTop: 12 }}>Để thực hiện các quyền trên, liên hệ: <a href="mailto:cs@unicoach.vn" style={{ color: 'var(--imperial-gold)', textDecoration: 'none' }}>cs@unicoach.vn</a></p>
           </section>
@@ -93,7 +102,12 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>8. Liên hệ</h2>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>8. Người học chưa đủ 16 tuổi</h2>
+            <p>Phụ huynh hãy đọc trang này cùng con và đồng ý trước khi con đăng ký. Phụ huynh có thể yêu cầu xem, sửa hoặc xóa dữ liệu của con theo cách ở mục 5.</p>
+          </section>
+
+          <section>
+            <h2 style={{ fontFamily: 'var(--font-heading)', fontWeight: 400, fontSize: 18, color: 'var(--ivory)', marginBottom: 12 }}>9. Liên hệ</h2>
             <p>Mọi câu hỏi về chính sách bảo mật, vui lòng liên hệ:<br />
               <a href="mailto:cs@unicoach.vn" style={{ color: 'var(--imperial-gold)', textDecoration: 'none' }}>cs@unicoach.vn</a>
             </p>

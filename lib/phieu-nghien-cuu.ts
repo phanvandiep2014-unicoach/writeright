@@ -6,15 +6,15 @@
  *  - Tài khoản đã gắn mã học viên LMS trả lời trên LMS, để mỗi người chỉ có một phiếu.
  * File này chỉ có logic thuần, không gọi mạng → scripts/check-phieu-nghien-cuu.ts kiểm tra trực tiếp.
  */
-export const TEXT_VERSION = 'phieu-wr-web@2026-12-31';
+export const TEXT_VERSION = 'phieu-wr-web@2027-01-01';
 export const LMS_FORM_URL = 'https://unicoach.vn/phieu-nghien-cuu.html';
-export const CONTACT = { email: 'mentorphan7777@gmail.com', phone: '0868389848' };
+export const CONTACT = { email: 'mentorphan7777@gmail.com' };
 
 export const FORM = {
   title: 'Phiếu thông tin và đồng ý tham gia nghiên cứu',
   study: 'Bài viết IELTS của người học Việt Nam và bản viết lại bằng AI: lập trường, giọng tác giả và nhu cầu đào tạo',
   sections: [
-    ['Người thực hiện', `ThS. Phan Văn Đức, Khoa Ngoại ngữ - Tiếng Việt, Trường Đại học Trần Quốc Tuấn. Liên hệ: ${CONTACT.email} · ${CONTACT.phone}`],
+    ['Người thực hiện', `ThS. Phan Văn Đức, Khoa Ngoại ngữ - Tiếng Việt, Trường Đại học Trần Quốc Tuấn. Liên hệ: ${CONTACT.email}`],
     ['Vì sao bạn nhận được phiếu này', 'Bạn đã hoặc sẽ nộp bài IELTS Writing trên WriteRight. Chúng tôi muốn tìm hiểu khi AI viết lại bài cho "lên band", cách người viết thể hiện quan điểm thay đổi ra sao. Chúng tôi cũng muốn biết người học Việt Nam thường gặp khó ở tiêu chí nào.'],
     ['Chúng tôi dùng gì', 'Các bài bạn nộp trên WriteRight từ 07/2026 đến 31/03/2027, điểm band từng tiêu chí, nhận xét và bản viết lại do AI tạo. Bạn không phải làm thêm gì.'],
     ['Bảo mật', 'Tên, email và mọi chi tiết nhận dạng được xóa trước khi phân tích. Bài được gán mã. Kết quả công bố chủ yếu là số liệu tổng hợp. Nếu trích một câu ngắn, chúng tôi chỉ trích khi bạn đồng ý ở ô 3 và sẽ bỏ chi tiết có thể nhận ra bạn. Dữ liệu chỉ nhóm nghiên cứu được xem và được xóa sau 5 năm.'],
