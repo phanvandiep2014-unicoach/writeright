@@ -21,9 +21,8 @@ export function useEntitlement() {
   const [usedThisWeek, setUsedThisWeek] = useState(0);
   const [freeFullCredits, setFreeFullCredits] = useState(0);
   const [freeFullUntil, setFreeFullUntil] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  /** Đã đăng nhập chưa. Khách chưa đăng nhập vẫn gõ được bài nhưng máy chủ chỉ chấm khi có tài khoản. */
   const [signedIn, setSignedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -78,6 +77,7 @@ export function useEntitlement() {
     plan,
     isPaid,
     loading,
+    /** Đã đăng nhập hay chưa: khách chưa đăng nhập cần được báo trước khi viết bài. */
     signedIn,
     freeLeft,
     /** Còn lượt chấm đầy đủ miễn phí do LMS cấp (chưa tiêu). */
