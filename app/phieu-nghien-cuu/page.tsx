@@ -6,7 +6,7 @@ import s from './phieu.module.css';
 
 export const metadata: Metadata = {
   title: 'Phiếu đồng ý tham gia nghiên cứu — WriteRight',
-  description: 'Mời bạn tham gia nghiên cứu về bài viết IELTS và bản viết lại bằng AI. Người tham gia được tặng một tháng WriteRight.',
+  description: 'Mời bạn tham gia nghiên cứu về bài viết IELTS và bản viết lại bằng AI. Người tham gia được chấm miễn phí 3 bài mỗi tháng.',
   robots: { index: false, follow: false },
 };
 
