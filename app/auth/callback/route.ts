@@ -82,6 +82,16 @@ export async function GET(request: Request) {
     }
   } catch (e) { console.error('[auth/callback] funnel signup bỏ qua:', (e as Error)?.message); }
 
+  // Ưu đãi Năm mới 1–3/1/2027 cho tài khoản mới (lib/uu-dai-nam-moi.ts). Lỗi nào cũng bị nuốt.
+  try {
+    const { promoOpen, grantNewYearPromo } = await import('@/lib/uu-dai-nam-moi');
+    const u = data.session.user;
+    if (promoOpen(Date.parse(u?.created_at || ''))) {
+      const { createAdminSupabase } = await import('@/lib/supabase-admin');
+      await grantNewYearPromo(createAdminSupabase(), u.id, u.created_at);
+    }
+  } catch (e) { console.error('[auth/callback] uu dai nam moi bỏ qua:', (e as Error)?.message); }
+
   // Quay lại nơi khách đang đứng trước khi đăng nhập (cookie do /login đặt).
   const rawNext = cookieStore.get('wr_next')?.value;
   let dest = '/evaluate';

@@ -5,6 +5,7 @@ import { RoyalIcon } from '@/components/RoyalIcons';
 import ProofStats from '@/components/ProofStats';
 import ThemeToggle from '@/components/ThemeToggle';
 import { withBase } from '@/lib/base-path';
+import { usePromoOpen } from '@/hooks/usePromoOpen';
 
 const features = [
   { icon: 'star', title: 'Chấm điểm 4 tiêu chí', desc: 'Task Achievement, Lexical Resource, Grammar, Coherence — theo tiêu chí công khai của IELTS.' },
@@ -25,6 +26,7 @@ function Crest({ size = 40 }: { size?: number }) {
 }
 
 export default function Home() {
+  const promo = usePromoOpen();
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
 
@@ -86,7 +88,9 @@ export default function Home() {
           <a href={withBase("/pricing")} className="btn-ghost" style={{ color: 'var(--champagne)', borderColor: 'rgba(231,206,142,.45)' }}>Xem bảng giá</a>
         </div>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e', margin: '18px auto 0' }}>
-          Miễn phí 1 bài mỗi tuần. Cần đăng nhập bằng Google để nhận kết quả.
+          {promo
+            ? 'Đăng ký mới từ 1 đến 3/1: chấm miễn phí 3 bài trong 7 ngày, xem đủ phân tích chi tiết. Đăng nhập bằng Google để nhận.'
+            : 'Miễn phí 1 bài mỗi tuần. Cần đăng nhập bằng Google để nhận kết quả.'}
         </p>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e', margin: '10px auto 0' }}>
           <Link href="/phieu-nghien-cuu" style={{ color: 'var(--champagne)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Tham gia nghiên cứu về bài viết IELTS, tặng một tháng WriteRight</Link>
