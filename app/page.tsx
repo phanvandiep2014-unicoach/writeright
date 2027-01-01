@@ -93,7 +93,7 @@ export default function Home() {
             : 'Miễn phí 1 bài mỗi tuần. Cần đăng nhập bằng Google để nhận kết quả.'}
         </p>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 15.5, color: '#cdbb8e', margin: '10px auto 0' }}>
-          <Link href="/phieu-nghien-cuu" style={{ color: 'var(--champagne)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Tham gia nghiên cứu về bài viết IELTS, tặng một tháng WriteRight</Link>
+          <Link href="/phieu-nghien-cuu" style={{ color: 'var(--champagne)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Research Support: tham gia nghiên cứu về bài viết IELTS, được chấm miễn phí 3 bài mỗi tháng</Link>
         </p>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: 52, marginTop: 52, flexWrap: 'wrap' }}>

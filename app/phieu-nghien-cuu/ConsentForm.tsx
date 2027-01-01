@@ -62,7 +62,7 @@ export function ConsentForm({ children }: { children: ReactNode }) {
       {a && <StatusBox a={a} />}
       {a?.status === 'dong_y' && state?.gifted && (
         <div className={s.status}><h2 className={s.h2}>Bạn đã nhận quà cảm ơn</h2>
-          <p className={s.p}>Một tháng WriteRight đã được cộng vào tài khoản của bạn. <Link href="/evaluate">Chấm bài ngay</Link></p></div>
+          <p className={s.p}>Quà đã được cộng vào tài khoản của bạn. Nếu bạn nhận lượt chấm, 3 lượt mới sẽ tự được cộng sau mỗi 30 ngày, đến hết 31/03/2027. <Link href="/evaluate">Chấm bài ngay</Link></p></div>
       )}
       {children}
       <div className={s.box}>

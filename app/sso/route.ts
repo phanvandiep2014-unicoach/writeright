@@ -118,7 +118,7 @@ export async function GET(request: Request) {
     }
 
     // Quà tham gia nghiên cứu: chạy SAU phần cấp/hạ quyền ở trên để biết đúng ai đang học.
-    if (payload.research_gift === true) await grantResearchGift(admin, userId);
+    if (payload.research_gift === true) await grantResearchGift(admin, userId, 'lms');
 
     // Sinh magic link rồi để /auth/confirm đổi lấy phiên (đặt cookie đúng chuẩn @supabase/ssr).
     const { data: link, error: linkErr } = await admin.auth.admin.generateLink({

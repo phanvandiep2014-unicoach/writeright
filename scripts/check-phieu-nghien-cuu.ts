@@ -3,7 +3,7 @@
  * Chạy: npm run check:phieu
  */
 import assert from 'node:assert';
-import { giftPatch } from '../lib/qua-nghien-cuu';
+import { giftPatch, GIFT_END } from '../lib/qua-nghien-cuu';
 import { consentedCsv, latestPerUser, overview, readSubmission, shouldInvite, TEXT_VERSION, type Answer, type Person, type Row, type Status } from '../lib/phieu-nghien-cuu';
 
 let n = 0;
@@ -73,15 +73,28 @@ t('tổng hợp: người từ chối chỉ được đếm, người rút lại
   assert.ok(!JSON.stringify(o).includes('c@example.com'));
 });
 const DAY = 86_400_000, T0 = Date.parse('2027-01-02T03:00:00.000Z'), at = (d: number) => new Date(T0 + d * DAY).toISOString();
-t('quà khách mới: 15 lượt và xem chi tiết, đúng 30 ngày', () =>
-  assert.deepEqual(giftPatch({}, T0), { gift: 'credits', patch: { research_gift_at: at(0), paid_credits: 15, paid_credits_expires_at: at(30), free_full_until: at(30) } }));
+t('quà khách mới: 3 lượt và xem chi tiết, đúng 30 ngày', () =>
+  assert.deepEqual(giftPatch({}, T0), { gift: 'credits', patch: { research_gift_at: at(0), paid_credits: 3, paid_credits_expires_at: at(30), free_full_until: at(30) } }));
 t('quà học viên đang học: Laureate 30 ngày, cộng tiếp nếu đang có, không cộng lượt', () => {
   assert.deepEqual(giftPatch({ enrolled_override: true, laureate_upgrade_expires_at: at(10) }, T0), { gift: 'laureate', patch: { research_gift_at: at(0), laureate_upgrade_expires_at: at(40) } });
   assert.equal(giftPatch({ enrolled_override: true, laureate_upgrade_expires_at: at(-5) }, T0)!.patch.laureate_upgrade_expires_at, at(30));
 });
 t('quà không rút ngắn hạn cũ, cộng thêm vào lượt đã mua', () => {
   const p = giftPatch({ paid_credits: 4, paid_credits_expires_at: at(80), free_full_until: at(50) }, T0)!.patch;
-  assert.deepEqual([p.paid_credits, p.paid_credits_expires_at, p.free_full_until], [19, at(80), at(50)]);
+  assert.deepEqual([p.paid_credits, p.paid_credits_expires_at, p.free_full_until], [7, at(80), at(50)]);
 });
-t('đã nhận quà thì không cấp lại', () => assert.equal(giftPatch({ research_gift_at: at(-90) }, T0), null));
+t('phiếu trên LMS: vẫn 15 lượt, một lần, như phiếu LMS đang ghi', () => {
+  assert.equal(giftPatch({}, T0, 'lms')!.patch.paid_credits, 15);
+  assert.equal(giftPatch({ research_gift_at: at(-90) }, T0, 'lms'), null);
+});
+t('chưa đủ 30 ngày thì chưa cấp lượt mới', () => assert.equal(giftPatch({ research_gift_at: at(-29) }, T0), null));
+t('đủ 30 ngày: 3 lượt mới, lượt cũ hết hạn không cộng dồn', () => {
+  const p = giftPatch({ research_gift_at: at(-30), paid_credits: 2, paid_credits_expires_at: at(0), free_full_until: at(0) }, T0)!.patch;
+  assert.deepEqual([p.research_gift_at, p.paid_credits, p.paid_credits_expires_at, p.free_full_until], [at(0), 3, at(30), at(30)]);
+});
+t('học viên đang học chỉ nhận Laureate một lần', () => assert.equal(giftPatch({ research_gift_at: at(-90), enrolled_override: true }, T0), null));
+t('sau 31/03/2027 không cấp lượt mới', () => {
+  const old = new Date(GIFT_END - 40 * 86_400_000).toISOString();
+  assert.ok(giftPatch({ research_gift_at: old }, GIFT_END - 1)); assert.equal(giftPatch({ research_gift_at: old }, GIFT_END), null);
+});
 console.log(`Phiếu nghiên cứu: ${n} kiểm tra đạt.`);
