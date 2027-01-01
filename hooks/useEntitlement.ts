@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase-browser';
+import { paidCreditsLeft } from '@/lib/membership';
 
 /**
  * useEntitlement — single source of truth for "what is this user allowed to see?"
@@ -21,6 +22,7 @@ export function useEntitlement() {
   const [usedThisWeek, setUsedThisWeek] = useState(0);
   const [freeFullCredits, setFreeFullCredits] = useState(0);
   const [freeFullUntil, setFreeFullUntil] = useState<string | null>(null);
+  const [creditsLeft, setCreditsLeft] = useState(0);
   const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -31,7 +33,7 @@ export function useEntitlement() {
     setSignedIn(!!user);
     if (!user) {
       setPlan('free'); setUsedThisWeek(0);
-      setFreeFullCredits(0); setFreeFullUntil(null);
+      setFreeFullCredits(0); setFreeFullUntil(null); setCreditsLeft(0);
       setLoading(false); return;
     }
 
@@ -55,6 +57,11 @@ export function useEntitlement() {
       .maybeSingle();
     setFreeFullCredits(prof?.free_full_credits ?? 0);
     setFreeFullUntil(prof?.free_full_until ?? null);
+
+    // Lượt mua hoặc được tặng. Đọc riêng để cột thiếu không kéo hỏng phần trên.
+    const { data: pc } = await supabase.from('profiles')
+      .select('paid_credits, paid_credits_expires_at').eq('id', user.id).maybeSingle();
+    setCreditsLeft(paidCreditsLeft(pc as any));
 
     setLoading(false);
   }, []);
@@ -80,6 +87,8 @@ export function useEntitlement() {
     /** Đã đăng nhập hay chưa: khách chưa đăng nhập cần được báo trước khi viết bài. */
     signedIn,
     freeLeft,
+    /** Lượt mua hoặc được tặng còn hạn, dùng sau khi hết lượt tuần. */
+    creditsLeft,
     /** Còn lượt chấm đầy đủ miễn phí do LMS cấp (chưa tiêu). */
     freeFullCredits,
     /** Đang được xem đầy đủ dù chưa trả phí (lượt LMS hoặc hạn 30 ngày sau đó). */

@@ -1,6 +1,7 @@
 'use client';
 import { ReactNode } from 'react';
 import { useEntitlement } from '@/hooks/useEntitlement';
+import { usePromoOpen } from '@/hooks/usePromoOpen';
 
 /**
  * <DetailGate> wraps the part of the result a free user must NOT see in full:
@@ -70,7 +71,8 @@ export function DetailGate({
  * evaluations and turns the scarcity into a gentle, recurring upgrade prompt.
  */
 export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
-  const { isPaid, signedIn, freeLeft, loading, freeFullCredits, hasFreeFullAccess } = useEntitlement();
+  const { isPaid, signedIn, freeLeft, loading, freeFullCredits, hasFreeFullAccess, creditsLeft } = useEntitlement();
+  const promo = usePromoOpen();
   if (loading || isPaid) return null;
 
   // Học viên mới từ UNICOACH LMS: nói đúng thứ họ đang có, đừng đếm ngược
@@ -91,7 +93,16 @@ export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
       </div>
     );
   }
-  if (hasFreeFullAccess) return null;
+  if (hasFreeFullAccess) {
+    if (creditsLeft <= 0) return null;
+    return (
+      <div style={{ background: 'var(--ivory)', border: 'var(--hairline)', borderRadius: 10, padding: '10px 16px', marginBottom: 16 }}>
+        <span style={{ fontFamily: 'var(--font-body)', color: 'var(--sepia-ink)' }}>
+          Bạn còn <strong>{freeLeft + creditsLeft} lượt chấm</strong>, xem được toàn bộ phân tích chi tiết. Gợi ý: sửa bài theo góp ý rồi chấm lại để xem band thay đổi thế nào.
+        </span>
+      </div>
+    );
+  }
 
   const out = freeLeft === 0;
   return (
@@ -105,7 +116,9 @@ export function QuotaBanner({ onUpgrade }: { onUpgrade: () => void }) {
     >
       <span style={{ fontFamily: 'var(--font-body)', color: 'var(--sepia-ink)' }}>
         {!signedIn
-          ? 'Miễn phí 1 bài mỗi tuần. Bạn cần đăng nhập bằng Google để nhận kết quả.'
+          ? promo
+            ? 'Đăng ký mới từ 1 đến 3/1: chấm miễn phí 3 bài trong 7 ngày, xem đủ phân tích chi tiết. Đăng nhập bằng Google để nhận.'
+            : 'Miễn phí 1 bài mỗi tuần. Bạn cần đăng nhập bằng Google để nhận kết quả.'
           : out
           ? 'Bạn đã dùng hết lượt chấm miễn phí tuần này.'
           : `Còn ${freeLeft} lượt chấm miễn phí tuần này.`}

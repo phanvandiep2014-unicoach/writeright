@@ -1,0 +1,23 @@
+/** Kiểm tra ưu đãi Năm mới 1–3/1/2027. Chạy: npm run check:nam-moi */
+import assert from 'node:assert';
+import { promoOpen, promoPatch } from '../lib/uu-dai-nam-moi';
+import { paidCreditsLeft } from '../lib/membership';
+const vn = (s: string) => Date.parse(s + '+07:00');
+const DAY = 86400000;
+assert.equal(promoOpen(vn('2026-12-31T23:59:59')), false);
+assert.equal(promoOpen(vn('2027-01-01T00:00:00')), true);
+assert.equal(promoOpen(vn('2027-01-03T23:59:59')), true);
+assert.equal(promoOpen(vn('2027-01-04T00:00:00')), false);
+const s = vn('2027-01-03T23:50:00'), free = { tier: 'free', paid_credits: 0 };
+const g = promoPatch(free, s, s) as any;
+assert.equal(g.paid_credits, 2);
+assert.equal(Date.parse(g.paid_credits_expires_at), s + 7 * DAY);
+assert.equal(Date.parse(g.free_full_until), s + 30 * DAY);
+assert.equal(paidCreditsLeft(g, s + 6 * DAY), 2);
+assert.equal(paidCreditsLeft(g, s + 7 * DAY), 0);
+assert.equal(promoPatch({ ...free, ...g, paid_credits: 0 }, s, s + DAY), null, 'dùng hết rồi đăng nhập lại không được cấp thêm');
+assert.equal(promoPatch(free, vn('2026-12-30T10:00:00'), s), null, 'tài khoản cũ');
+assert.equal(promoPatch(free, s, s + 8 * DAY), null, 'quá 7 ngày');
+assert.equal(promoPatch({ ...free, enrolled_override: true }, s, s), null, 'học viên trung tâm');
+assert.equal(promoPatch({ tier: 'premium' }, s, s), null, 'đang trả phí');
+console.log('check:nam-moi — đạt');
