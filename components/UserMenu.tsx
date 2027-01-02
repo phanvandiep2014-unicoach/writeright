@@ -102,7 +102,7 @@ export default function UserMenu() {
         <div role="menu" style={{
           position: 'absolute', right: 0, top: 'calc(100% + 8px)',
           minWidth: 200,
-          background: 'rgba(17,24,58,.98)', backdropFilter: 'blur(8px)',
+          background: 'rgba(17,24,58,.93)', WebkitBackdropFilter: 'var(--kinh-mo)', backdropFilter: 'var(--kinh-mo)',
           border: '1px solid rgba(200,161,75,.25)', borderRadius: 6,
           boxShadow: '0 8px 24px rgba(0,0,0,.4)',
           padding: '6px 0', zIndex: 60,

@@ -174,7 +174,7 @@ export default function ProfilePage() {
       {/* Header */}
       <header style={{
         position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(17,24,58,.97)', backdropFilter: 'blur(8px)',
+        background: 'var(--kinh-toi)', WebkitBackdropFilter: 'var(--kinh-mo)', backdropFilter: 'var(--kinh-mo)', boxShadow: 'var(--kinh-mep-toi)',
         borderBottom: '1px solid rgba(200,161,75,.2)'
       }}>
         <div style={{ maxWidth: 960, margin: '0 auto', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

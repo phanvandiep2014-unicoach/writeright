@@ -3,6 +3,7 @@ import Link from 'next/link';
 import UserMenu from '@/components/UserMenu';
 import { RoyalIcon } from '@/components/RoyalIcons';
 import ProofStats from '@/components/ProofStats';
+import MotLoi from '@/components/MotLoi';
 import ThemeToggle from '@/components/ThemeToggle';
 import { withBase } from '@/lib/base-path';
 import { usePromoOpen } from '@/hooks/usePromoOpen';
@@ -33,7 +34,7 @@ export default function Home() {
       {/* Header */}
       <header className="wr-home-header" style={{
         position: 'sticky', top: 0, zIndex: 50,
-        background: 'rgba(17,24,58,.97)', backdropFilter: 'blur(8px)',
+        background: 'var(--kinh-toi)', WebkitBackdropFilter: 'var(--kinh-mo)', backdropFilter: 'var(--kinh-mo)', boxShadow: 'var(--kinh-mep-toi)',
         borderBottom: '1px solid rgba(200,161,75,.25)'
       }}>
         <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -115,7 +116,7 @@ export default function Home() {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20 }}>
           {features.map((f) => (
-            <div key={f.title} style={{
+            <div key={f.title} className="wr-the" style={{
               background: 'var(--surface)', border: 'var(--hairline)', borderRadius: 'var(--radius)',
               padding: '26px 22px', boxShadow: 'var(--shadow-card)'
             }}>
@@ -126,6 +127,8 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      <MotLoi />
 
       {/* Số liệu thật — tự ẩn khi chưa đủ mẫu, xem components/ProofStats.tsx */}
       <ProofStats />
