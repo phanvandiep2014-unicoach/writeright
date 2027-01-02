@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Cinzel, Prata } from 'next/font/google';
 import './globals.css';
 import './writeright-theme.css';
+import './uc-kinh.css';
 import FunnelTracker from '@/components/FunnelTracker';
 import { withBase } from '@/lib/base-path';
 import { EB_GARAMOND_CSS } from './brand-fonts';

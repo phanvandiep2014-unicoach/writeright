@@ -1,0 +1,75 @@
+/* KÍNH UNICOACH: bản chép phần 1 và 2 của unicoach-bms/public/css/uc-kinh.css (02/01/2027). Đổi token thì đổi ở bản gốc trước.
+   Kính chỉ dành cho thanh, bảng thả, nút phụ. Bài viết, lời chữa và bảng điểm nằm trên nền đặc. */
+/* ---------- 1. Token ---------- */
+:root {
+  /* Kính tối: dùng cho thanh điều hướng ở cả hai chế độ sáng và tối */
+  --kinh-toi: linear-gradient(180deg, rgba(27, 37, 82, .80), rgba(10, 14, 36, .84));
+  --kinh-toi-dac: #11183A;
+  /* Kính sáng: bảng thả, hộp thoại, nhãn lọc trên nền Ivory */
+  --kinh-sang: linear-gradient(180deg, rgba(255, 255, 255, .90), rgba(251, 247, 238, .84));
+  --kinh-sang-dac: #FBF7EE;
+  --kinh-mo: blur(18px) saturate(170%);
+  --kinh-mo-nhe: blur(10px) saturate(150%);
+  /* Mép kính: sáng ở trên, vàng mảnh ở dưới, như ánh đèn trượt trên cạnh */
+  --kinh-mep-toi: inset 0 1px 0 rgba(255, 248, 234, .34), inset 0 -1px 0 rgba(231, 206, 142, .22), inset 1px 0 0 rgba(255, 255, 255, .07), inset -1px 0 0 rgba(255, 255, 255, .07);
+  --kinh-mep-sang: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(200, 161, 75, .30), inset 1px 0 0 rgba(255, 255, 255, .7), inset -1px 0 0 rgba(255, 255, 255, .7);
+  --kinh-bong: 0 1px 2px rgba(10, 14, 36, .10), 0 14px 36px -10px rgba(10, 14, 36, .28);
+  --kinh-nhun: cubic-bezier(.3, 1.3, .5, 1);
+}
+html[data-theme="dark"] {
+  --kinh-sang: linear-gradient(180deg, rgba(34, 45, 96, .88), rgba(18, 26, 63, .90));
+  --kinh-sang-dac: #18214C;
+  --kinh-mep-sang: var(--kinh-mep-toi);
+  --kinh-bong: 0 1px 2px rgba(0, 0, 0, .35), 0 16px 40px -10px rgba(0, 0, 0, .6);
+}
+
+/* ---------- 2. Thành phần ---------- */
+.kinh, .kinh-toi {
+  background: var(--kinh-sang);
+  -webkit-backdrop-filter: var(--kinh-mo);
+  backdrop-filter: var(--kinh-mo);
+  box-shadow: var(--kinh-mep-sang), var(--kinh-bong);
+  border: 0;
+}
+.kinh-toi { background: var(--kinh-toi); box-shadow: var(--kinh-mep-toi), var(--kinh-bong); color: #FBF7EE; }
+/* Nút kính: lún nhẹ khi bấm */
+.kinh-nut {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 22px;
+  border: 0; border-radius: 24px; cursor: pointer; text-decoration: none;
+  font: 600 16px/1.3 'Montserrat', 'Segoe UI', sans-serif; transition: transform .25s var(--kinh-nhun), filter .2s;
+}
+.kinh-nut:hover { filter: brightness(1.08); }
+.kinh-nut:active { transform: scale(.965); }
+
+/* ---------- Gắn vào WriteRight ---------- */
+.app-header { background: var(--kinh-toi); -webkit-backdrop-filter: var(--kinh-mo); backdrop-filter: var(--kinh-mo); border-bottom: 0; box-shadow: var(--kinh-mep-toi), 0 10px 30px -14px rgba(10, 14, 36, .6); }
+.app-nav-link { color: rgba(251, 247, 238, .88); }
+.btn-royal, .btn-royal::before, .btn-foil, .btn-ghost, .btn-ghost-on-dark { border-radius: 14px; }
+.btn-royal, .btn-foil, .btn-ghost, .btn-ghost-on-dark { transition: transform .25s var(--kinh-nhun), box-shadow .2s, filter .2s; }
+.btn-royal { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 8px 20px -10px rgba(10, 14, 36, .6); }
+.btn-royal:active, .btn-foil:active, .btn-ghost:active, .btn-ghost-on-dark:active { transform: scale(.97); }
+.wr-the { border-radius: 18px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), var(--shadow-card) !important; }
+:root[data-theme='dark'] .wr-the { box-shadow: inset 0 1px 0 rgba(231, 206, 142, .16), var(--shadow-card) !important; }
+/* Điện thoại: hai mục này đã có nút ngay dưới tiêu đề, bỏ ở thanh để không đè lên tên WriteRight */
+@media (max-width: 480px) { .wr-home-header .app-nav-link[href$='/courses'], .wr-home-header .app-nav-link[href$='/mock'] { display: none; } }
+@media (prefers-reduced-motion: reduce) { .btn-royal, .btn-foil, .btn-ghost, .btn-ghost-on-dark { transition: none; } }
+
+/* Bốn việc quanh một lỗi (components/MotLoi.tsx) */
+.ml { background: var(--wr-surface); color: var(--wr-ink); padding: 72px 20px; }
+.ml-w { max-width: 1060px; margin: 0 auto; }
+.ml h2 { font-family: var(--font-heading); font-weight: 400; font-size: clamp(26px, 4vw, 40px); line-height: 1.2; margin: 0; text-wrap: balance; color: var(--wr-heading); }
+.ml-d { font-size: 20px; line-height: 1.5; color: var(--wr-ink); max-width: 34em; margin: 14px 0 0; }
+.ml ol { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; }
+.ml li { border-top: 2px solid rgba(200, 161, 75, .6); padding: 20px 0 24px; }
+.ml li b { display: block; font-family: var(--font-heading); font-weight: 400; font-size: 21px; line-height: 1.3; color: var(--wr-heading); }
+.ml li span { display: block; margin-top: 8px; font-size: 18px; line-height: 1.5; }
+.ml .kinh-toi { margin-top: 20px; color: var(--champagne); }
+@media (max-width: 760px) { .ml ol { grid-template-columns: minmax(0, 1fr); } }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --kinh-toi: var(--kinh-toi-dac); --kinh-sang: var(--kinh-sang-dac); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, html[data-theme="dark"] { --kinh-toi: var(--kinh-toi-dac); --kinh-sang: var(--kinh-sang-dac); --kinh-mo: none; --kinh-mo-nhe: none; }
+}
+@media (prefers-reduced-motion: reduce) { .kinh-nut { transition: none; } .kinh-nut:active { transform: none; } }

@@ -34,7 +34,7 @@ const steps = [
 export default function CentersPage() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(17,24,58,.97)', backdropFilter: 'blur(8px)', borderBottom: '1px solid rgba(200,161,75,.25)' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'var(--kinh-toi)', WebkitBackdropFilter: 'var(--kinh-mo)', backdropFilter: 'var(--kinh-mo)', boxShadow: 'var(--kinh-mep-toi)', borderBottom: '1px solid rgba(200,161,75,.25)' }}>
         <div style={{ maxWidth: 800, margin: '0 auto', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Link href="/" style={{ fontFamily: 'var(--font-wordmark)', fontWeight: 900, fontSize: 18, color: 'var(--champagne)', textDecoration: 'none' }}>
             Write<span style={{ color: 'var(--imperial-gold)' }}>Right</span>
