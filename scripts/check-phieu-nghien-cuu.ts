@@ -83,9 +83,11 @@ t('quà không rút ngắn hạn cũ, cộng thêm vào lượt đã mua', () =>
   const p = giftPatch({ paid_credits: 4, paid_credits_expires_at: at(80), free_full_until: at(50) }, T0)!.patch;
   assert.deepEqual([p.paid_credits, p.paid_credits_expires_at, p.free_full_until], [7, at(80), at(50)]);
 });
-t('phiếu trên LMS: vẫn 15 lượt, một lần, như phiếu LMS đang ghi', () => {
-  assert.equal(giftPatch({}, T0, 'lms')!.patch.paid_credits, 15);
-  assert.equal(giftPatch({ research_gift_at: at(-90) }, T0, 'lms'), null);
+t('phiếu trên LMS: cùng mức 3 lượt mỗi 30 ngày như WriteRight (02/01/2027)', () => {
+  assert.equal(giftPatch({}, T0, 'lms')!.patch.paid_credits, 3);
+  assert.equal(giftPatch({ research_gift_at: at(-29) }, T0, 'lms'), null);
+  assert.equal(giftPatch({ research_gift_at: at(-30) }, T0, 'lms')!.patch.paid_credits, 3);
+  assert.equal(giftPatch({ research_gift_at: at(-30), enrolled_override: true }, T0, 'lms'), null);
 });
 t('chưa đủ 30 ngày thì chưa cấp lượt mới', () => assert.equal(giftPatch({ research_gift_at: at(-29) }, T0), null));
 t('đủ 30 ngày: 3 lượt mới, lượt cũ hết hạn không cộng dồn', () => {
