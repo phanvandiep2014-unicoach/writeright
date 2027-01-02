@@ -10,7 +10,7 @@
     "check:timing": "sucrase-node scripts/check-mock-timing.ts",
     "check:papers": "sucrase-node scripts/check-papers.ts",
     "check:practice": "sucrase-node scripts/check-practice.ts",
-    "verify": "npm run typecheck && npm run check:timing && npm run check:papers && npm run check:practice && npm run check:sso && npm run check:activation && npm run check:winback && npm run check:weekly && npm run check:goi-luot && npm run check:sua-doan && npm run check:ho-so-loi && npm run check:phieu && npm run check:nam-moi",
+    "verify": "npm run typecheck && npm run check:timing && npm run check:papers && npm run check:practice && npm run check:sso && npm run check:activation && npm run check:winback && npm run check:weekly && npm run check:goi-luot && npm run check:sua-doan && npm run check:ho-so-loi && npm run check:phieu && npm run check:nam-moi && npm run check:phong-van",
     "check:weekly": "sucrase-node scripts/check-weekly-plan.ts",
     "check:sso": "sucrase-node scripts/check-sso.ts",
     "check:activation": "sucrase-node scripts/check-activation.ts",
@@ -19,7 +19,8 @@
     "check:sua-doan": "sucrase-node scripts/check-sua-doan.ts",
     "check:ho-so-loi": "sucrase-node scripts/check-ho-so-loi.ts",
     "check:nam-moi": "sucrase-node scripts/check-uu-dai-nam-moi.ts",
-    "check:phieu": "sucrase-node scripts/check-phieu-nghien-cuu.ts"
+    "check:phieu": "sucrase-node scripts/check-phieu-nghien-cuu.ts",
+    "check:phong-van": "sucrase-node scripts/check-qua-phong-van.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.0",

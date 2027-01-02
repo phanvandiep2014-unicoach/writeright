@@ -35,6 +35,8 @@ export type LmsSsoPayload = {
   is_active_student?: boolean;
   /** 31/12/2026: phiếu đồng ý nghiên cứu trên LMS đang có hiệu lực → /sso cấp quà một lần (lib/qua-nghien-cuu.ts). */
   research_gift?: boolean;
+  /** 02/01/2027: tổng lượt chấm đã hứa khi kể chuyện học trên LMS (cộng dồn). /sso cộng phần chênh (lib/qua-phong-van.ts). */
+  interview_credits?: number;
   /**
    * Có giá trị khi đây là chặng Writing trong bài thi thử 4 kỹ năng điều phối
    * bởi `ielts-module` (Listening → Reading → Writing → nghỉ → Speaking).
